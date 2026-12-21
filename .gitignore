@@ -1,0 +1,16 @@
+# Backup SQL sinh tự động
+database/backups/
+
+# Môi trường & cấu hình cục bộ
+.env
+.env.local
+
+# Tệp hệ điều hành & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.log
+__pycache__/
+*.pyc
