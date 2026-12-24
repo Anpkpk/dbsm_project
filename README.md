@@ -1,94 +1,124 @@
-# Hệ thống Quản lý Khách sạn (Hotel DBMS)
+# Hệ thống Quản lý Chuỗi Khách sạn (HotelDB Chain)
 
-Đồ án cuối kỳ môn **Hệ quản trị Cơ sở dữ liệu** sử dụng **MariaDB** kết hợp ứng dụng web động **PHP (PDO)** + Bootstrap 5 + Chart.js.
+Hệ thống quản lý chuỗi khách sạn đa cơ sở xây dựng bằng **MariaDB 10.11+ (InnoDB)**, **PHP 8 thuần + PDO**, **Bootstrap 5**, và **Chart.js** theo đúng đặc tả nâng cấp trong `DAC_TA_NANG_CAP.md`.
+
+## Điểm nổi bật
+
+- **Đa khách sạn (Multi-Hotel):** Quản lý nhiều cơ sở khách sạn (`HN01`, `DN01`, `SG01`...) trên một CSDL thống nhất; khách hàng dùng chung toàn chuỗi; phòng, giá, nhân viên, dịch vụ, tồn phòng, hóa đơn, nhật ký tách riêng theo `MaKS`.
+- **Chống đặt trùng tuyệt đối:** Khóa dòng `PHONG ... FOR UPDATE` trong trigger + bảng tồn phòng theo đêm `PHONG_DEM` (`PRIMARY KEY (PhongID, Ngay)`) + retry deadlock 3 lần trong `sp_tao_dat_phong`.
+- **Giá động theo đêm:** `fn_gia_dem(MaKS, MaLoai, Ngay)` ưu tiên giá theo mùa (`GIA_THEO_MUA`) → giá cơ bản KS (`KHACH_SAN_LOAI_PHONG`), sau đó nhân hệ số ngày lễ (`NGAY_LE`) hoặc cuối tuần (`GIA_CUOI_TUAN`). Giá chốt từng đêm lưu bất biến trong `PHONG_DEM`.
+- **Sổ cái thanh toán bất biến:** `THANH_TOAN` cấm sửa/xóa bằng trigger; công nợ tính tự động `Tổng phải trả − (Cọc + Thanh toán − Hoàn)`.
+- **Đầy đủ nghiệp vụ:** Đổi ngày/gia hạn (`sp_doi_ngay`), đổi phòng (`sp_doi_phong`), trả sớm/phụ thu nhận sớm & trả muộn (`sp_check_out`), hủy & hoàn cọc theo chính sách (`sp_huy_dat_phong`), khách ở cùng (`KHACH_LUU_TRU`), tách/gộp hóa đơn đoàn (`sp_tach_hoa_don`, `sp_gop_hoa_don`), buồng phòng tự động sau check-out (`CONG_VIEC_BUONG_PHONG`), lịch bảo trì chặn đặt (`LICH_BAO_TRI`).
+- **Phân quyền 5 vai trò:** `QuanTriChuoi`, `QuanLyKS`, `LeTan`, `KeToan`, `BuongPhong` + kiểm tra quyền theo bản ghi ở server (trả HTTP 403 nếu truy cập dữ liệu KS khác).
+- **Bảo mật:** `password_hash()` / `password_verify()` (tự nâng cấp SHA2 cũ lên bcrypt), CSRF token mọi form POST, khóa tạm sau 5 lần đăng nhập sai, timeout 30 phút, cookie `HttpOnly`/`SameSite`/`Secure`, validate redirect nội bộ (chặn `//`), che CCCD (ghi audit log khi xem đầy đủ), ẩn lỗi SQL thô và ghi ra `web/logs/app_error.log`.
+- **Đặt phòng trực tuyến:** `web/online/` — tìm phòng theo thành phố/ngày/số người → giữ phòng 15 phút chờ cọc → tra cứu hoặc hủy bằng mã phiếu + mã xác minh.
+- **Báo cáo KPI chuỗi:** Công suất, ADR, RevPAR, so sánh giữa các khách sạn, thực thu theo phương thức, tỷ lệ hủy/no-show, nguồn đặt phòng, xuất CSV (UTF-8 BOM).
 
 ## Cấu trúc thư mục
 
 ```text
-hotel_management/
+dbsm_project/
+├── .gitattributes                 # Ép xuống dòng LF
+├── .env.example                   # Mẫu biến môi trường production
+├── docker-compose.yml             # Nginx + PHP-FPM + MariaDB 10.11 (event_scheduler=ON)
+├── docker/
+│   ├── Dockerfile.php
+│   └── nginx.conf
 ├── database/
-│   ├── 00_setup_user.sql           # Tạo CSDL hotel_db & user hotel_app (chạy 1 lần bằng root)
-│   ├── 01_schema.sql               # 11 bảng, khóa chính/ngoại, CHECK, cột tính toán, INDEX
-│   ├── 02_functions_procedures.sql # 6 Functions & 9 Stored Procedures (Transaction, CTE, Cursor)
-│   ├── 03_triggers.sql             # 10 Triggers kiểm soát nghiệp vụ & ghi nhật ký tự động
-│   ├── 04_views_events.sql         # 7 Views & 1 Event tự động hủy phiếu No-show
-│   ├── 05_seed.sql                 # Dữ liệu mẫu (sinh bởi generate_seed.py)
-│   ├── 06_security.sql             # Phân quyền bằng ROLE (role_quanly, role_letan, role_ketoan)
-│   ├── 07_test_queries.sql         # Truy vấn mẫu & kiểm thử DBMS
-│   ├── generate_seed.py            # Script sinh dữ liệu mẫu không trùng lịch theo ngày hiện tại
-│   ├── install.sh                  # Cài đặt / reset toàn bộ CSDL bằng 1 lệnh
-│   └── backup.sh                   # Sao lưu CSDL bằng mariadb-dump
-├── web/                            # Ứng dụng web động PHP (không cần framework ngoài)
-│   ├── includes/
-│   │   ├── config.php              # Cấu hình kết nối MariaDB
-│   │   ├── db.php                  # Lớp PDO (Prepared Statements chống SQL Injection, gọi SP)
-│   │   ├── auth.php                # Session & phân quyền theo vai trò
-│   │   ├── helpers.php             # Định dạng tiền tệ, ngày tháng, badge, phân trang
-│   │   ├── header.php              # Giao diện khung (sidebar, topbar, flash)
-│   │   └── footer.php
-│   ├── assets/style.css            # Giao diện tùy chỉnh
-│   ├── index.php                   # Tổng quan + sơ đồ phòng + biểu đồ doanh thu
-│   ├── login.php, logout.php, change_password.php
-│   ├── rooms.php, price_history.php
+│   ├── 00_setup_user.sql          # Tạo DB, user hotel_app & bật event_scheduler (chạy bằng root)
+│   ├── 01_schema.sql              # 26 bảng chuẩn hóa, InnoDB, CHECK, INDEX
+│   ├── 02_functions_procedures.sql# 12 Functions & 19 Stored Procedures
+│   ├── 03_triggers.sql            # 14 Triggers (khóa dòng, bất biến, tự tạo việc buồng phòng, audit)
+│   ├── 04_views_events.sql        # 10 Views & 2 Scheduled Events
+│   ├── 05_seed.sql                # Dữ liệu mẫu 3 KS (54 phòng, 2600+ phiếu đặt, PHONG_DEM, THANH_TOAN)
+│   ├── 06_security.sql            # 4 DB Role + SET DEFAULT ROLE
+│   ├── 07_test_queries.sql        # Kiểm thử DBMS bằng hotel_app
+│   ├── 07_admin_checks.sql        # Kiểm tra SHOW GRANTS bằng root
+│   ├── migrate_001_multi_hotel.sql# Script nâng cấp từ DB 1 KS cũ sang đa KS (có đối chiếu checksum)
+│   ├── generate_seed.py           # Sinh dữ liệu mẫu 3 khách sạn
+│   ├── install.sh                 # Cài mới toàn bộ CSDL
+│   ├── backup.sh                  # Sao lưu tự động (giữ 14 bản gần nhất)
+│   └── restore_test.sh            # Kiểm thử khôi phục vào DB tạm
+├── tests/
+│   └── run_tests.py               # Bộ kiểm thử tự động 10 kịch bản bắt buộc (Mục 11)
+├── web/
+│   ├── includes/                  # config, db, auth (CSRF/RBAC/multi-hotel), helpers, header, footer
+│   ├── assets/style.css           # Responsive mobile-friendly CSS
+│   ├── online/                    # Cổng đặt phòng trực tuyến (index, book, lookup)
+│   ├── index.php, login.php, logout.php, change_password.php, switch_hotel.php
+│   ├── bookings.php, booking_create.php, booking_detail.php, booking_confirm.php
+│   ├── rooms.php, room_calendar.php, price_history.php, pricing.php, promotions.php
 │   ├── customers.php, customer_form.php, customer_detail.php
-│   ├── bookings.php, booking_create.php, booking_detail.php
-│   ├── services.php, invoices.php, invoice_detail.php
+│   ├── services.php, invoices.php, invoice_detail.php, payments.php
+│   ├── housekeeping.php, maintenance.php, policies.php
 │   ├── reports.php, staff.php, audit_log.php, db_objects.php
-├── run.sh                          # Script khởi chạy web PHP (php -S)
-├── BAO_CAO.md                      # Báo cáo chi tiết đồ án cuối kỳ (kèm sơ đồ ERD Mermaid)
-└── README.md                       # File hướng dẫn này
+├── run.sh
+├── BAO_CAO.md
+└── README.md
 ```
 
-## Hướng dẫn cài đặt & chạy trên máy
+## Hướng dẫn cài đặt & chạy
 
-### Bước 1: Cài PHP + driver MariaDB (nếu máy chưa có)
-
-```bash
-sudo apt update && sudo apt install -y php-cli php-mysql
-```
-
-### Bước 2: Tạo database và user MariaDB (chỉ chạy 1 lần bằng quyền `root`)
+### Cách 1: Chạy trực tiếp trên Linux / Ubuntu
 
 ```bash
-cd hotel_management
+# 1. Cài PHP + MariaDB (nếu chưa có)
+sudo apt update && sudo apt install -y mariadb-server php-cli php-mysql
+
+# 2. Tạo database, user & bật event_scheduler (chạy 1 lần bằng root)
 sudo mariadb < database/00_setup_user.sql
-```
 
-*(Tùy chọn: bật Event Scheduler để event tự động hủy phiếu No-show hoạt động)*
-```bash
-sudo mariadb -e "SET GLOBAL event_scheduler = ON;"
-```
-
-### Bước 3: Khởi tạo schema, routine, trigger, view, dữ liệu mẫu và phân quyền
-
-```bash
+# 3. Cài đặt toàn bộ schema, routine, trigger, view, seed 3 KS, phân quyền
 bash database/install.sh
-```
 
-Kiểm thử các truy vấn, thủ tục, view và phân quyền:
-```bash
+# 4. Kiểm thử DBMS
 mariadb -u hotel_app -pHotel@123 hotel_db < database/07_test_queries.sql
-```
+sudo mariadb < database/07_admin_checks.sql
 
-### Bước 4: Chạy ứng dụng web PHP
-
-```bash
+# 5. Khởi chạy web PHP
 bash run.sh
 ```
 
-Mở trình duyệt tại: **http://127.0.0.1:8000**
+Mở trình duyệt tại:
+- Quản trị nội bộ: **http://127.0.0.1:8000**
+- Đặt phòng trực tuyến: **http://127.0.0.1:8000/online/index.php**
 
-*(Hoặc copy thư mục `web/` vào `/var/www/html/hotel` nếu chạy bằng Apache/XAMPP — không cần cấu hình `.htaccess`.)*
+### Cách 2: Chạy bằng Docker Compose
 
-## Tài khoản đăng nhập demo
+```bash
+cp .env.example .env
+# Sửa mật khẩu trong .env
+docker compose up -d --build
+```
 
-| Vai trò | Tên đăng nhập | Mật khẩu | Phạm vi quyền |
+## Kiểm thử tự động
+
+```bash
+python3 tests/run_tests.py
+```
+
+## Chuyển đổi từ dữ liệu cũ (1 khách sạn)
+
+```bash
+bash database/backup.sh
+mariadb -u hotel_app -pHotel@123 hotel_db < database/migrate_001_multi_hotel.sql
+```
+
+## Sao lưu & kiểm thử khôi phục
+
+```bash
+bash database/backup.sh
+sudo bash database/restore_test.sh
+```
+
+## Tài khoản dev mặc định (tự ẩn khi `APP_ENV=prod`)
+
+| Vai trò | Tài khoản | Mật khẩu | Phạm vi |
 |---|---|---|---|
-| **Quản lý** | `admin` | `admin123` | Toàn bộ chức năng + Nhân viên, Nhật ký, Đối tượng CSDL, điều chỉnh giá |
-| **Lễ tân** | `letan1` / `letan2` / `letan3` | `123456` | Đặt phòng, Check-in/out, Khách hàng, Dịch vụ, Hóa đơn |
-| **Kế toán** | `ketoan1` | `123456` | Xem phòng, Khách hàng, Hóa đơn, Báo cáo doanh thu & công suất |
-
-## Sao lưu & khôi phục CSDL
-
-- **Sao lưu:** `bash database/backup.sh` (lưu trong `database/backups/`)
-- **Khôi phục:** `mariadb -u hotel_app -pHotel@123 hotel_db < database/backups/<ten_file>.sql`
+| Quản trị chuỗi | `admin` | `admin123` | Toàn chuỗi (3 KS) |
+| Quản lý KS HN | `ql_hn` | `123456` | `HN01` |
+| Lễ tân HN | `letan1` | `123456` | `HN01` |
+| Kế toán | `ketoan1` | `123456` | `HN01`, `DN01` |
+| Buồng phòng HN | `buong1` | `123456` | `HN01` |
+| Quản lý / Lễ tân ĐN | `ql_dn` / `letan2` | `123456` | `DN01` |
+| Quản lý / Lễ tân SG | `ql_sg` / `letan3` | `123456` | `SG01` |

@@ -8,9 +8,22 @@ require_once __DIR__ . '/config.php';
  */
 class DBException extends RuntimeException {}
 
+function db_log_error(string $message, ?Throwable $e = null): void {
+    if (!is_dir(LOG_DIR)) {
+        @mkdir(LOG_DIR, 0750, true);
+    }
+    $line = sprintf(
+        "[%s] %s%s\n",
+        date('Y-m-d H:i:s'),
+        $message,
+        $e ? (' | ' . $e->getMessage()) : ''
+    );
+    @file_put_contents(LOG_DIR . '/app_error.log', $line, FILE_APPEND | LOCK_EX);
+}
+
 /**
  * Kết nối PDO tới MariaDB (singleton theo request).
- * Tự động gán biến phiên @app_user để các trigger nhật ký ghi nhận người thao tác.
+ * Tự động gán @app_user và @app_ks để trigger nhật ký ghi đúng người & khách sạn.
  */
 function get_db(): PDO {
     static $pdo = null;
@@ -28,35 +41,44 @@ function get_db(): PDO {
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ]);
             $appUser = $_SESSION['username'] ?? null;
-            $stmt = $pdo->prepare('SET @app_user = ?');
-            $stmt->execute([$appUser]);
+            $appKs   = isset($_SESSION['active_hotel_id']) && (int)$_SESSION['active_hotel_id'] > 0
+                ? (int)$_SESSION['active_hotel_id']
+                : null;
+            $stmt = $pdo->prepare('SET @app_user = ?, @app_ks = ?');
+            $stmt->execute([$appUser, $appKs]);
         } catch (PDOException $e) {
-            throw new DBException('Không thể kết nối MariaDB: ' . $e->getMessage(), 0, $e);
+            db_log_error('Lỗi kết nối CSDL', $e);
+            throw new DBException('Không thể kết nối cơ sở dữ liệu. Vui lòng thử lại sau.', 0, $e);
         }
     }
     return $pdo;
 }
 
 function db_friendly_error(PDOException $e): string {
-    $code = (int)($e->errorInfo[1] ?? 0);
-    $msg  = (string)($e->errorInfo[2] ?? $e->getMessage());
-    $map = [
-        1062 => 'Dữ liệu bị trùng (vi phạm ràng buộc UNIQUE): ',
-        1451 => 'Không thể xóa/sửa vì dữ liệu đang được tham chiếu ở bảng khác.',
-        1452 => 'Dữ liệu tham chiếu không tồn tại (vi phạm khóa ngoại).',
-        4025 => 'Vi phạm ràng buộc CHECK: ',
-        3819 => 'Vi phạm ràng buộc CHECK: ',
-    ];
-    if (isset($map[$code])) {
-        $prefix = $map[$code];
-        return str_ends_with($prefix, ': ') ? ($prefix . $msg) : $prefix;
+    $sqlState = (string)($e->errorInfo[0] ?? '');
+    $code     = (int)($e->errorInfo[1] ?? 0);
+    $msg      = (string)($e->errorInfo[2] ?? $e->getMessage());
+
+    // Lỗi nghiệp vụ chủ động từ SIGNAL SQLSTATE '45000' -> hiển thị thông báo tiếng Việt sạch
+    if ($sqlState === '45000' || $code === 1644) {
+        return $msg;
     }
-    return $msg;
+
+    // Ghi log lỗi SQL thô ra file (không để lộ ra trình duyệt)
+    db_log_error("SQL Error [{$sqlState}/{$code}]", $e);
+
+    return match ($code) {
+        1062 => 'Dữ liệu bị trùng (đã tồn tại bản ghi tương tự).',
+        1451 => 'Không thể xóa/sửa vì dữ liệu đang được sử dụng ở nơi khác.',
+        1452 => 'Dữ liệu liên quan không tồn tại.',
+        4025, 3819 => 'Dữ liệu không hợp lệ theo ràng buộc nghiệp vụ.',
+        1213, 1205 => 'Hệ thống đang bận xử lý giao dịch khác. Vui lòng thử lại.',
+        default => 'Đã xảy ra lỗi khi xử lý dữ liệu. Chi tiết đã được ghi vào nhật ký lỗi.',
+    };
 }
 
 /**
  * Truy vấn SELECT có tham số hóa (chống SQL Injection).
- * @return array<int, array<string, mixed>>|array<string, mixed>|null
  */
 function db_query(string $sql, array $params = [], bool $one = false): mixed {
     try {
@@ -88,7 +110,6 @@ function db_exec(string $sql, array $params = []): string {
 /**
  * Gọi Stored Procedure: $sql dạng 'CALL sp_x(?, ?, @out)'.
  * Trả về [$rows, $outValue].
- * @return array{0: array<int, array<string, mixed>>, 1: mixed}
  */
 function db_call_proc(string $sql, array $params = [], ?string $outVar = null): array {
     try {
@@ -97,7 +118,7 @@ function db_call_proc(string $sql, array $params = [], ?string $outVar = null): 
         $stmt->execute($params);
         $rows = $stmt->columnCount() > 0 ? $stmt->fetchAll() : [];
         while ($stmt->nextRowset()) {
-            // xả hết result set phụ của CALL trước khi chạy câu lệnh tiếp theo
+            // xả hết result set phụ của CALL
         }
         $stmt->closeCursor();
 

@@ -14,7 +14,23 @@ if (!$kh) {
     flash('Không tìm thấy khách hàng.', 'danger');
     redirect('customers.php');
 }
-$bookings = db_query('SELECT * FROM v_dat_phong_tong_hop WHERE MaKH = ? ORDER BY NgayNhan DESC', [$id]);
+
+// Xem CCCD đầy đủ -> bắt buộc ghi nhật ký kiểm toán
+$showFullCccd = false;
+if (get_int('reveal_cccd') === 1 && can_operate()) {
+    $showFullCccd = true;
+    db_exec(
+        'INSERT INTO NHAT_KY_HE_THONG (MaKS, BangDuLieu, HanhDong, KhoaChinh, NoiDung, NguoiThucHien)
+         VALUES (?, ?, ?, ?, ?, ?)',
+        [active_hotel_id() ?: null, 'KHACH_HANG', 'VIEW_CCCD', (string)$id, 'Xem đầy đủ CCCD khách #' . $id, $_SESSION['username'] ?? '']
+    );
+}
+
+$ksId = active_hotel_id();
+$bookings = db_query(
+    'SELECT * FROM v_dat_phong_tong_hop WHERE MaKH = ? ' . ($ksId > 0 ? 'AND MaKS = ?' : '') . ' ORDER BY NgayNhan DESC',
+    $ksId > 0 ? [$id, $ksId] : [$id]
+);
 
 $pageTitle = 'Khách hàng: ' . $kh['HoTen'];
 $pageHeading = 'Hồ sơ khách hàng #' . $kh['MaKH'];
@@ -32,7 +48,13 @@ require __DIR__ . '/includes/header.php';
         <dl class="row small mb-0">
           <dt class="col-5">Giới tính</dt><dd class="col-7"><?= e(GIOI_TINH[$kh['GioiTinh']] ?? $kh['GioiTinh']) ?></dd>
           <dt class="col-5">Ngày sinh</dt><dd class="col-7"><?= fmt_date($kh['NgaySinh']) ?: '—' ?></dd>
-          <dt class="col-5">CCCD</dt><dd class="col-7"><code><?= e($kh['CCCD']) ?></code></dd>
+          <dt class="col-5">CCCD</dt>
+          <dd class="col-7">
+            <code><?= e($showFullCccd ? $kh['CCCD'] : mask_cccd($kh['CCCD'])) ?></code>
+            <?php if (!$showFullCccd && can_operate()): ?>
+              <a href="?id=<?= (int)$kh['MaKH'] ?>&reveal_cccd=1" class="small ms-1" title="Sẽ ghi nhật ký kiểm toán">Xem</a>
+            <?php endif; ?>
+          </dd>
           <dt class="col-5">SĐT</dt><dd class="col-7"><?= e($kh['SDT']) ?></dd>
           <dt class="col-5">Email</dt><dd class="col-7"><?= e($kh['Email'] ?: '—') ?></dd>
           <dt class="col-5">Quốc tịch</dt><dd class="col-7"><?= e($kh['QuocTich']) ?></dd>
@@ -53,14 +75,14 @@ require __DIR__ . '/includes/header.php';
     <div class="card">
       <div class="card-header"><i class="bi bi-calendar-check"></i> Lịch sử đặt phòng (<?= count($bookings) ?>)</div>
       <div class="table-responsive"><table class="table table-hover table-sm mb-0">
-        <thead><tr><th>#</th><th>Phòng</th><th>Nhận → Trả</th><th class="text-center">Số đêm</th><th>Trạng thái</th><th class="text-end">Tiền phòng dự kiến</th><th></th></tr></thead>
+        <thead><tr><th>Mã phiếu</th><th>KS</th><th>Phòng</th><th>Nhận → Trả</th><th>Trạng thái</th><th class="text-end">Dự kiến</th><th></th></tr></thead>
         <tbody>
         <?php if ($bookings): foreach ($bookings as $b): ?>
           <tr>
-            <td><?= e($b['MaDP']) ?></td>
+            <td><small class="fw-semibold"><?= e($b['MaPhieu']) ?></small></td>
+            <td><span class="badge text-bg-light border"><?= e($b['MaCode']) ?></span></td>
             <td><?= e($b['DanhSachPhong']) ?></td>
-            <td><?= fmt_date($b['NgayNhan']) ?> → <?= fmt_date($b['NgayTra']) ?></td>
-            <td class="text-center"><?= e($b['SoDemDuKien']) ?></td>
+            <td class="small"><?= fmt_date($b['NgayNhan']) ?> → <?= fmt_date($b['NgayTra']) ?></td>
             <td><?= badge_dp($b['TrangThai']) ?></td>
             <td class="text-end"><?= vnd($b['TienPhongDuKien']) ?></td>
             <td class="text-end"><a href="booking_detail.php?id=<?= (int)$b['MaDP'] ?>" class="btn btn-sm btn-outline-secondary">Chi tiết</a></td>

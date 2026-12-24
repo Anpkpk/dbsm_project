@@ -4,18 +4,23 @@ require_once __DIR__ . '/includes/auth.php';
 require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
     $old  = post_str('old', '') ?? '';
     $new  = post_str('new', '') ?? '';
     $new2 = post_str('new2', '') ?? '';
     try {
         if (strlen($new) < 6 || $new !== $new2) {
             flash('Mật khẩu mới phải ≥ 6 ký tự và nhập lại khớp.', 'danger');
-        } elseif (!db_query('SELECT 1 FROM NHAN_VIEN WHERE MaNV = ? AND MatKhau = SHA2(?, 256)', [$_SESSION['user_id'], $old], true)) {
-            flash('Mật khẩu cũ không đúng.', 'danger');
         } else {
-            db_exec('UPDATE NHAN_VIEN SET MatKhau = SHA2(?, 256) WHERE MaNV = ?', [$new, $_SESSION['user_id']]);
-            flash('Đã đổi mật khẩu.', 'success');
-            redirect('index.php');
+            $u = db_query('SELECT MatKhau FROM NHAN_VIEN WHERE MaNV = ?', [(int)$_SESSION['user_id']], true);
+            if (!$u || !verify_and_upgrade_password((int)$_SESSION['user_id'], $old, (string)$u['MatKhau'])) {
+                flash('Mật khẩu cũ không đúng.', 'danger');
+            } else {
+                $hash = password_hash($new, PASSWORD_DEFAULT);
+                db_exec('UPDATE NHAN_VIEN SET MatKhau = ? WHERE MaNV = ?', [$hash, (int)$_SESSION['user_id']]);
+                flash('Đã cập nhật mật khẩu bảo mật (bcrypt).', 'success');
+                redirect('index.php');
+            }
         }
     } catch (DBException $e) {
         flash($e->getMessage(), 'danger');
@@ -29,6 +34,7 @@ require __DIR__ . '/includes/header.php';
 <div class="card" style="max-width: 460px;">
   <div class="card-body">
     <form method="post">
+      <?= csrf_field() ?>
       <div class="mb-3">
         <label class="form-label">Mật khẩu hiện tại</label>
         <input type="password" name="old" class="form-control" required>
