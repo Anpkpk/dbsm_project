@@ -15,46 +15,108 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && post_str('action') === 'delete') {
     redirect('customers.php');
 }
 
-$kw = get_str('q');
-$page = max(1, get_int('page', 1));
-$where = '1=1';
-$args = [];
-if ($kw !== '') {
-    $where = '(kh.HoTen LIKE ? OR kh.SDT LIKE ? OR kh.CCCD LIKE ? OR kh.Email LIKE ?)';
-    $like = "%{$kw}%";
-    $args = [$like, $like, $like, $like];
+$curKS = active_hotel_id();
+$curHotel = active_hotel();
+$scope = get_str('scope');
+if ($curKS <= 0) {
+    $scope = 'all';
+} elseif (!in_array($scope, ['hotel', 'all'], true)) {
+    $scope = 'hotel'; // Mặc định lọc theo cơ sở đang chọn
 }
 
+$kw = get_str('q');
+$page = max(1, get_int('page', 1));
+$whereParts = ['1=1'];
+$args = [];
+
+if ($scope === 'hotel' && $curKS > 0) {
+    $whereParts[] = 'EXISTS (SELECT 1 FROM DAT_PHONG dp_f WHERE dp_f.MaKH = kh.MaKH AND dp_f.MaKS = ?)';
+    $args[] = $curKS;
+}
+if ($kw !== '') {
+    $whereParts[] = '(kh.HoTen LIKE ? OR kh.SDT LIKE ? OR kh.CCCD LIKE ? OR kh.Email LIKE ?)';
+    $like = "%{$kw}%";
+    $args = [...$args, $like, $like, $like, $like];
+}
+$where = implode(' AND ', $whereParts);
+
 if (get_str('export') === 'csv') {
-    $all = db_query(
-        "SELECT kh.MaKH, kh.HoTen, kh.SDT, kh.Email, kh.QuocTich, t.SoLanLuuTru, t.TongChiTieu, t.HangKhach
-         FROM KHACH_HANG kh JOIN v_khach_hang_thong_ke t ON t.MaKH = kh.MaKH WHERE {$where} ORDER BY kh.MaKH DESC",
-        $args
-    );
-    export_csv('khach_hang_' . date('Ymd') . '.csv', ['MaKH', 'Họ tên', 'SĐT', 'Email', 'Quốc tịch', 'Số lần ở', 'Tổng chi tiêu', 'Hạng'], $all);
+    if ($scope === 'hotel' && $curKS > 0) {
+        $all = db_query(
+            "SELECT kh.MaKH, kh.HoTen, kh.SDT, kh.Email, kh.QuocTich,
+                    (SELECT COUNT(DISTINCT CASE WHEN dp2.TrangThai = 'DaTra' THEN dp2.MaDP END)
+                     FROM DAT_PHONG dp2 WHERE dp2.MaKH = kh.MaKH AND dp2.MaKS = ?) AS SoLanLuuTru,
+                    (SELECT IFNULL(SUM(hd2.TongTien), 0)
+                     FROM HOA_DON hd2 JOIN DAT_PHONG dp3 ON dp3.MaDP = hd2.MaDP
+                     WHERE dp3.MaKH = kh.MaKH AND hd2.MaKS = ?) AS TongChiTieu,
+                    t.HangKhach
+             FROM KHACH_HANG kh JOIN v_khach_hang_thong_ke t ON t.MaKH = kh.MaKH
+             WHERE {$where} ORDER BY TongChiTieu DESC, kh.MaKH DESC",
+            [$curKS, $curKS, ...$args]
+        );
+    } else {
+        $all = db_query(
+            "SELECT kh.MaKH, kh.HoTen, kh.SDT, kh.Email, kh.QuocTich, t.SoLanLuuTru, t.TongChiTieu, t.HangKhach
+             FROM KHACH_HANG kh JOIN v_khach_hang_thong_ke t ON t.MaKH = kh.MaKH WHERE {$where} ORDER BY kh.MaKH DESC",
+            $args
+        );
+    }
+    $suffix = ($scope === 'hotel' && $curHotel) ? ('_' . $curHotel['MaCode']) : '';
+    export_csv('khach_hang' . $suffix . '_' . date('Ymd') . '.csv', ['MaKH', 'Họ tên', 'SĐT', 'Email', 'Quốc tịch', 'Số lần ở', 'Tổng chi tiêu', 'Hạng'], $all);
 }
 
 $total = (int)(db_query("SELECT COUNT(*) AS c FROM KHACH_HANG kh WHERE {$where}", $args, true)['c'] ?? 0);
 $pages = (int)ceil($total / PAGE_SIZE);
 $offset = ($page - 1) * PAGE_SIZE;
 
-$rows = db_query(
-    "SELECT kh.*, t.SoLanLuuTru, t.TongChiTieu, t.HangKhach
-     FROM KHACH_HANG kh JOIN v_khach_hang_thong_ke t ON t.MaKH = kh.MaKH
-     WHERE {$where} ORDER BY kh.MaKH DESC LIMIT ? OFFSET ?",
-    [...$args, PAGE_SIZE, $offset]
-);
+if ($scope === 'hotel' && $curKS > 0) {
+    $rows = db_query(
+        "SELECT kh.*, t.HangKhach,
+                (SELECT COUNT(DISTINCT CASE WHEN dp2.TrangThai = 'DaTra' THEN dp2.MaDP END)
+                 FROM DAT_PHONG dp2 WHERE dp2.MaKH = kh.MaKH AND dp2.MaKS = ?) AS SoLanLuuTru,
+                (SELECT IFNULL(SUM(hd2.TongTien), 0)
+                 FROM HOA_DON hd2 JOIN DAT_PHONG dp3 ON dp3.MaDP = hd2.MaDP
+                 WHERE dp3.MaKH = kh.MaKH AND hd2.MaKS = ?) AS TongChiTieu
+         FROM KHACH_HANG kh JOIN v_khach_hang_thong_ke t ON t.MaKH = kh.MaKH
+         WHERE {$where} ORDER BY TongChiTieu DESC, kh.MaKH DESC LIMIT ? OFFSET ?",
+        [$curKS, $curKS, ...$args, PAGE_SIZE, $offset]
+    );
+} else {
+    $rows = db_query(
+        "SELECT kh.*, t.SoLanLuuTru, t.TongChiTieu, t.HangKhach
+         FROM KHACH_HANG kh JOIN v_khach_hang_thong_ke t ON t.MaKH = kh.MaKH
+         WHERE {$where} ORDER BY kh.MaKH DESC LIMIT ? OFFSET ?",
+        [...$args, PAGE_SIZE, $offset]
+    );
+}
 
-$exportUrl = '?' . http_build_query([...$_GET, 'export' => 'csv']);
+$exportUrl = '?' . http_build_query([...$_GET, 'scope' => $scope, 'export' => 'csv']);
 $pageTitle = 'Khách hàng';
-$pageHeading = 'Quản lý khách hàng (dùng chung toàn chuỗi)';
+$pageHeading = ($scope === 'hotel' && $curHotel)
+    ? ('Khách hàng tại ' . $curHotel['TenKS'])
+    : 'Quản lý khách hàng (toàn chuỗi)';
 $activeNav = 'customers';
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="card">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <span><i class="bi bi-people"></i> Danh sách khách hàng (<?= $total ?>)</span>
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      <span>
+        <i class="bi bi-people"></i>
+        <?= ($scope === 'hotel' && $curHotel) ? ('Khách tại ' . e($curHotel['MaCode'])) : 'Khách hàng toàn chuỗi' ?>
+        (<?= $total ?>)
+      </span>
+      <?php if ($curKS > 0): ?>
+        <div class="btn-group btn-group-sm" role="group">
+          <a href="?scope=hotel<?= $kw !== '' ? '&q=' . urlencode($kw) : '' ?>"
+             class="btn <?= $scope === 'hotel' ? 'btn-dark' : 'btn-outline-secondary' ?>">Khách của cơ sở này</a>
+          <a href="?scope=all<?= $kw !== '' ? '&q=' . urlencode($kw) : '' ?>"
+             class="btn <?= $scope === 'all' ? 'btn-dark' : 'btn-outline-secondary' ?>">Toàn chuỗi</a>
+        </div>
+      <?php endif; ?>
+    </div>
     <form class="d-flex flex-wrap gap-2">
+      <input type="hidden" name="scope" value="<?= e($scope) ?>">
       <input name="q" value="<?= e($kw) ?>" class="form-control form-control-sm" style="width:220px" placeholder="Tên, SĐT, CCCD, Email...">
       <button class="btn btn-sm btn-outline-dark">Tìm</button>
       <a href="<?= e($exportUrl) ?>" class="btn btn-sm btn-outline-success"><i class="bi bi-download"></i> CSV</a>
@@ -64,7 +126,12 @@ require __DIR__ . '/includes/header.php';
     </form>
   </div>
   <div class="table-responsive"><table class="table table-hover mb-0">
-    <thead><tr><th>#</th><th>Họ tên</th><th>CCCD (che)</th><th>SĐT</th><th>Quốc tịch</th><th class="text-center">Số lần ở</th><th class="text-end">Tổng chi tiêu</th><th>Hạng</th><th></th></tr></thead>
+    <thead><tr>
+      <th>#</th><th>Họ tên</th><th>CCCD (che)</th><th>SĐT</th><th>Quốc tịch</th>
+      <th class="text-center"><?= $scope === 'hotel' ? 'Lần ở (KS này)' : 'Số lần ở' ?></th>
+      <th class="text-end"><?= $scope === 'hotel' ? 'Chi tiêu (KS này)' : 'Tổng chi tiêu' ?></th>
+      <th>Hạng chuỗi</th><th></th>
+    </tr></thead>
     <tbody>
     <?php if ($rows): foreach ($rows as $r): ?>
       <tr>
