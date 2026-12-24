@@ -4,14 +4,16 @@
 #  (yêu cầu đã chạy 00_setup_user.sql bằng root trước đó 1 lần)
 #  Dùng:  bash database/install.sh
 # =====================================================================
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
 
+DB_HOST="${DB_HOST:-127.0.0.1}"
+DB_PORT="${DB_PORT:-3306}"
 DB_USER="${DB_USER:-hotel_app}"
 DB_PASS="${DB_PASSWORD:-Hotel@123}"
-MYSQL=(mariadb -u "$DB_USER" -p"$DB_PASS" --default-character-set=utf8mb4)
+MYSQL=(mariadb -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PASS" --default-character-set=utf8mb4)
 
-echo ">> Sinh dữ liệu mẫu theo ngày hôm nay..."
+echo ">> Sinh dữ liệu mẫu 3 khách sạn (HN01, DN01, SG01) theo ngày hôm nay..."
 python3 generate_seed.py
 
 for f in 01_schema.sql 02_functions_procedures.sql 03_triggers.sql 04_views_events.sql 05_seed.sql 06_security.sql; do
@@ -21,5 +23,10 @@ done
 
 echo ">> Hoàn tất. Thống kê:"
 "${MYSQL[@]}" hotel_db -e "
-SELECT (SELECT COUNT(*) FROM PHONG) AS Phong, (SELECT COUNT(*) FROM KHACH_HANG) AS KhachHang,
-       (SELECT COUNT(*) FROM DAT_PHONG) AS DatPhong, (SELECT COUNT(*) FROM HOA_DON) AS HoaDon;"
+SELECT (SELECT COUNT(*) FROM KHACH_SAN) AS KhachSan,
+       (SELECT COUNT(*) FROM PHONG) AS Phong,
+       (SELECT COUNT(*) FROM KHACH_HANG) AS KhachHang,
+       (SELECT COUNT(*) FROM DAT_PHONG) AS DatPhong,
+       (SELECT COUNT(*) FROM PHONG_DEM) AS PhongDem,
+       (SELECT COUNT(*) FROM HOA_DON) AS HoaDon,
+       (SELECT COUNT(*) FROM THANH_TOAN) AS ThanhToan;"
