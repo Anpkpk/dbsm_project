@@ -106,7 +106,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <button class="btn btn-dark w-100">Đăng nhập</button>
       </form>
 
-      <?php if (APP_ENV !== 'prod'): ?>
+      <?php
+      $hostOnly = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+      $remoteIp = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+      $isProxied = !empty($_SERVER['HTTP_CF_CONNECTING_IP'])
+          || !empty($_SERVER['HTTP_X_FORWARDED_FOR'])
+          || !empty($_SERVER['HTTP_X_FORWARDED_HOST']);
+      $showDevAccounts = (APP_ENV !== 'prod')
+          && !$isProxied
+          && in_array($hostOnly, ['localhost', '127.0.0.1', '[::1]'], true)
+          && in_array($remoteIp, ['127.0.0.1', '::1'], true);
+      ?>
+      <?php if ($showDevAccounts): ?>
       <hr class="my-3">
       <div class="small text-muted">
         <b>Tài khoản môi trường dev:</b><br>
