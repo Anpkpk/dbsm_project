@@ -81,6 +81,7 @@ BEGIN
     IF NEW.TrangThai <> OLD.TrangThai THEN
         IF NOT (
                (OLD.TrangThai = 'ChoCoc' AND NEW.TrangThai IN ('DaDat', 'DaHuy'))
+            OR (OLD.TrangThai = 'DaDat'  AND NEW.TrangThai = 'ChoCoc' AND @allow_init_chococ = 1 AND NEW.Nguon = 'Website' AND OLD.GiuPhongDen IS NULL AND NEW.GiuPhongDen IS NOT NULL)
             OR (OLD.TrangThai = 'DaDat'  AND NEW.TrangThai IN ('DaNhan', 'DaHuy', 'NoShow'))
             OR (OLD.TrangThai = 'DaNhan' AND NEW.TrangThai = 'DaTra')
         ) THEN

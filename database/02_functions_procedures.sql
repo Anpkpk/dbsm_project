@@ -521,11 +521,13 @@ BEGIN
                           p_SoNguoi, 0, 'ChuyenKhoan', NULL, p_GhiChu, p_DanhSachPhongID, v_MaDP);
 
     SET p_MaXacMinh = UPPER(SUBSTRING(MD5(CONCAT(v_MaDP, '-', UUID())), 1, 8));
+    SET @allow_init_chococ = 1;
     UPDATE DAT_PHONG
        SET TrangThai = 'ChoCoc',
            GiuPhongDen = DATE_ADD(NOW(), INTERVAL v_Phut MINUTE),
            MaXacMinh = p_MaXacMinh
      WHERE MaDP = v_MaDP;
+    SET @allow_init_chococ = NULL;
 
     SELECT MaPhieu INTO p_MaPhieu FROM DAT_PHONG WHERE MaDP = v_MaDP;
 END//
