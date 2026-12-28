@@ -1,0 +1,38 @@
+%----------------------------------------------------------------------------------------
+%	CHƯƠNG 6: KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+%----------------------------------------------------------------------------------------
+
+\chapter{Kết luận và Hướng phát triển}
+\label{Chapter6}
+
+\section{Tổng kết các kết quả đạt được}
+\label{sec:c6-results}
+
+Qua quá trình phân tích, thiết kế, cài đặt và kiểm thử nghiêm ngặt, nhóm thực hiện đã hoàn thành toàn diện đề tài \textbf{``Thiết kế và Xây dựng Hệ thống Cơ sở Dữ liệu Quản lý Chuỗi Khách sạn (HotelDB Chain)''}, đáp ứng đầy đủ các mục tiêu học thuật và kỹ thuật đề ra:
+
+\begin{enumerate}
+	\item \textbf{Thiết kế CSDL quan hệ chuẩn hóa và chặt chẽ:} Xây dựng thành công lược đồ gồm \textbf{26 bảng} InnoDB (\code{utf8mb4\_unicode\_ci}) đạt dạng chuẩn 3NF, bao phủ toàn bộ vòng đời nghiệp vụ chuỗi khách sạn từ quản trị đa cơ sở, định giá động, đặt phòng, lưu trú, dịch vụ, hóa đơn, sổ cái tài chính đến buồng phòng, bảo trì và kiểm toán.
+	\item \textbf{Khai thác sâu sức mạnh của HQTCSDL MariaDB 10.11+:} Cài đặt đồng bộ \textbf{12 Stored Functions}, \textbf{19 Stored Procedures}, \textbf{14 Triggers}, \textbf{10 Views}, \textbf{2 Scheduled Events}, \textbf{16 chỉ mục composite} và \textbf{4 Database Roles}. Đặc biệt đã giải quyết triệt để bài toán đặt trùng đồng thời bằng bảng tồn kho theo đêm \code{PHONG\_DEM(PhongID, Ngay)} kết hợp khóa bi quan \code{FOR UPDATE} theo thứ tự tăng dần và cơ chế retry deadlock 3 lần.
+	\item \textbf{Hoàn thiện ứng dụng Web PHP 8 PDO bảo mật nhiều lớp:} Xây dựng hơn 25 trang quản trị nội bộ và 3 trang Cổng đặt phòng trực tuyến (giữ phòng 15 phút), triển khai phân quyền 2 lớp (Web RBAC 5 vai trò + MariaDB 4 Roles), chống IDOR trả về HTTP 403, mã hóa \code{bcrypt}, chống CSRF, tự động khóa tài khoản khi đăng nhập sai, che giấu CCCD kèm nhật ký kiểm toán và trực quan hóa 3 chỉ số KPI chuẩn ngành (Occupancy, ADR, RevPAR).
+	\item \textbf{Đóng gói vận hành và kiểm chứng tự động:} Đóng gói chạy một lệnh qua Docker Compose (Nginx + PHP-FPM + MariaDB), hoàn thiện kịch bản sao lưu/khôi phục kiểm chứng (\code{backup.sh}, \code{restore\_test.sh}) và vượt qua 10/10 kịch bản kiểm thử tự động trong \code{tests/run\_tests.py}.
+\end{enumerate}
+
+\section{Đánh giá ưu điểm và hạn chế}
+\label{sec:c6-evaluation}
+
+\begin{itemize}
+	\item \textbf{Ưu điểm:} Kiến trúc đặt trọng tâm toàn vẹn dữ liệu tại tầng CSDL giúp hệ thống miễn nhiễm với sai lệch nghiệp vụ từ nhiều kênh truy cập khác nhau; không dùng ORM nặng giúp mọi truy vấn SQL, kế hoạch thực thi \code{EXPLAIN} và giao dịch đều minh bạch, dễ tối ưu và dễ kiểm chứng.
+	\item \textbf{Hạn chế:} Các giao dịch thanh toán hiện nay dừng ở mức ghi nhận bút toán thủ công/mô phỏng xác nhận đặt cọc online, chưa tích hợp trực tiếp cổng thanh toán ngân hàng thực tế; hóa đơn đang dừng ở mẫu phiếu thanh toán nội bộ, chưa ký số xuất hóa đơn điện tử theo quy định thuế hiện hành.
+\end{itemize}
+
+\section{Hướng phát triển trong tương lai}
+\label{sec:c6-future}
+
+Từ nền tảng CSDL vững chắc hiện tại, hệ thống \textbf{HotelDB Chain} có thể mở rộng thuận lợi theo 4 hướng thực tiễn:
+\begin{enumerate}
+	\item \textbf{Tích hợp cổng thanh toán trực tuyến (VNPay / MoMo / VietQR):} Bổ sung webhook xác nhận giao dịch tự động gọi \code{sp\_xac\_nhan\_dat\_phong\_online} ngay khi khách chuyển khoản thành công trong cửa sổ 15 phút.
+	\item \textbf{Kết nối Hóa đơn điện tử theo Nghị định 123/2020/NĐ-CP:} Mở rộng bảng \code{HOA\_DON} bổ sung ký hiệu mẫu số, mã cơ quan thuế và trạng thái phát hành hóa đơn điện tử qua API nhà cung cấp (MISA, VNPT, Viettel).
+	\item \textbf{Đồng bộ kênh phân phối OTA (Channel Manager):} Tích hợp hai chiều với Booking.com, Agoda, Traveloka thông qua API chuẩn OTA để tự động cập nhật tồn kho đêm \code{PHONG\_DEM} và đồng bộ giá động theo thời gian thực.
+	\item \textbf{Phân vùng bảng và nhân bản đọc/ghi (Partitioning \& Read Replica):} Khi chuỗi mở rộng lên hàng chục cơ sở với hàng triệu dòng trong \code{PHONG\_DEM}, \code{THANH\_TOAN} và \code{NHAT\_KY\_HE\_THONG}, áp dụng \code{PARTITION BY RANGE (YEAR(Ngay))} kết hợp MariaDB Primary--Replica để tách tải báo cáo KPI sang máy chủ đọc độc lập.
+\end{enumerate}
+

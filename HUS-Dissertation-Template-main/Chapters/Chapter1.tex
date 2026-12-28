@@ -1,0 +1,251 @@
+%----------------------------------------------------------------------------------------
+%	CHƯƠNG 1: TỔNG QUAN BÀI TOÁN VÀ YÊU CẦU HỆ THỐNG
+%----------------------------------------------------------------------------------------
+
+\chapter{Tổng quan bài toán và Yêu cầu hệ thống}
+\label{Chapter1}
+
+Chương này phân tích bối cảnh nghiệp vụ của bài toán quản lý chuỗi khách sạn đa chi nhánh, xác định rõ phạm vi, các nhóm người dùng (tác nhân), đặc tả chi tiết yêu cầu chức năng và yêu cầu phi chức năng. Trên cơ sở đó, nhóm trình bày lựa chọn công nghệ và kiến trúc tổng thể 3 tầng của hệ thống \textbf{HotelDB Chain}.
+
+%----------------------------------------------------------------------------------------
+\section{Bối cảnh bài toán chuỗi khách sạn}
+\label{sec:c1-context}
+
+Hoạt động kinh doanh lưu trú hiện đại thường được tổ chức theo mô hình chuỗi gồm nhiều cơ sở khách sạn đặt tại các trung tâm du lịch và kinh tế lớn. Trong phạm vi mô phỏng của đề tài, chuỗi \textbf{HotelDB Chain} vận hành đồng thời 3 cơ sở tiêu biểu gồm:
+\begin{itemize}
+	\item \textbf{Khách sạn Hà Nội (\code{HN01}):} Hạng 4 sao, đặt tại quận Hoàn Kiếm, phục vụ chủ yếu khách công tác và khách du lịch văn hóa.
+	\item \textbf{Khách sạn Đà Nẵng (\code{DN01}):} Hạng 5 sao, khu vực ven biển Mỹ Khê, có biên độ biến động giá mùa cao điểm (hè, lễ hội pháo hoa) và cuối tuần rõ rệt.
+	\item \textbf{Khách sạn TP. Hồ Chí Minh (\code{SG01}):} Hạng 4 sao, đặt tại quận 1, có tần suất lưu trú ngắn ngày cao và nhiều đoàn khách doanh nghiệp cần tách/gộp hóa đơn.
+\end{itemize}
+
+Mỗi cơ sở có quy mô 18 phòng vật lý (tổng cộng 54 phòng toàn chuỗi) phân bổ theo 4 hạng phòng chuẩn (\code{STD} -- Standard, \code{DLX} -- Deluxe, \code{SUI} -- Suite, \code{FAM} -- Family). Dù chia sẻ chung thương hiệu, danh mục hạng phòng và tệp khách hàng thân thiết, mỗi cơ sở lại cần tự chủ về:
+\begin{enumerate}
+	\item \textbf{Cấu trúc giá và chính sách riêng:} Giá cơ bản theo hạng phòng, lịch giá theo mùa/chiến dịch, hệ số cuối tuần, tỷ lệ thuế VAT (mặc định 8\%), phí dịch vụ (mặc định 5\%), tỷ lệ đặt cọc, thời hạn hủy miễn phí, phụ thu nhận phòng sớm/trả phòng muộn và hạn mức giảm giá tối đa lễ tân được phép áp dụng.
+	\item \textbf{Cô lập vận hành theo chi nhánh:} Nhân viên lễ tân, kế toán hoặc buồng phòng tại cơ sở \code{HN01} chỉ được phép thao tác trên phòng, phiếu đặt, hóa đơn và lịch dọn phòng thuộc \code{HN01}; tuyệt đối không thể xem hoặc sửa đổi dữ liệu vận hành của \code{DN01} hay \code{SG01}.
+	\item \textbf{Quản trị tập trung toàn chuỗi:} Ban quản trị chuỗi (\textit{Quản trị chuỗi}) có khả năng chuyển đổi nhanh ngữ cảnh giữa các cơ sở hoặc xem báo cáo hợp nhất toàn hệ thống để so sánh hiệu quả khai thác thông qua các chỉ số chuẩn ngành khách sạn như Công suất phòng (Occupancy Rate), Giá bán bình quân ngày (ADR) và Doanh thu trên mỗi phòng khả dụng (RevPAR)~\cite{oelkers2007hotel}.
+\end{enumerate}
+
+%----------------------------------------------------------------------------------------
+\section{Phân tích các tác nhân và Yêu cầu chức năng}
+\label{sec:c1-functional}
+
+Hệ thống phục vụ 6 nhóm tác nhân chính (5 vai trò nhân viên nội bộ và 1 nhóm khách hàng tự phục vụ trực tuyến). Quan hệ giữa các tác nhân và các nhóm chức năng cốt lõi được minh họa trong Hình~\ref{fig:c1-usecase}.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Khung hệ thống trung tâm rộng thoáng
+		\node[draw=husNavy, line width=1.1pt, rounded corners=8pt, fill=husLightGray,
+			minimum width=13.2cm, minimum height=13.4cm, anchor=center] (sys) at (0,0) {};
+		\node[font=\small\bfseries, text=husNavy, anchor=north] at (sys.north) [yshift=-8pt]
+			{HỆ THỐNG QUẢN LÝ CHUỖI KHÁCH SẠN (HOTELDB CHAIN)};
+
+		% Cột trái Use Cases (cách đều thoáng)
+		\node[ellipse, draw=husSky, fill=white, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc1) at (-3.1, 4.4)
+			{UC1: Quản trị chuỗi, cơ sở,\\nhân sự \& phân quyền};
+		\node[ellipse, draw=husSky, fill=white, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc2) at (-3.1, 2.5)
+			{UC2: Cấu hình giá động, mùa,\\cuối tuần, chính sách \& KM};
+		\node[ellipse, draw=husSky, fill=white, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc3) at (-3.1, 0.6)
+			{UC3: Quản lý đặt phòng,\\đổi ngày/phòng, check-in/out};
+		\node[ellipse, draw=husSky, fill=white, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc4) at (-3.1, -1.3)
+			{UC4: Ghi nhận dịch vụ \&\\khách lưu trú kèm theo};
+		\node[ellipse, draw=husSky, fill=white, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc5) at (-3.1, -3.2)
+			{UC5: Lập/tách/gộp hóa đơn\\\& sổ cái thanh toán};
+		\node[ellipse, draw=husSky, fill=white, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc6) at (-3.1, -5.1)
+			{UC6: Quản lý buồng phòng\\\& lịch bảo trì phòng};
+
+		% Cột phải Use Cases
+		\node[ellipse, draw=husTeal, fill=husLightTeal, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc7) at (3.2, 3.4)
+			{UC7: Báo cáo doanh thu,\\Occupancy, ADR, RevPAR};
+		\node[ellipse, draw=husTeal, fill=husLightTeal, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc8) at (3.2, 1.1)
+			{UC8: Nhật ký kiểm toán\\\& lịch sử biến động giá};
+		\node[ellipse, draw=husGreen, fill=husLightGreen, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc9) at (3.2, -1.4)
+			{UC9: Tìm phòng trống \&\\giữ phòng online 15 phút};
+		\node[ellipse, draw=husGreen, fill=husLightGreen, line width=0.8pt, font=\scriptsize,
+			align=center, minimum width=5.0cm, minimum height=1.15cm] (uc10) at (3.2, -3.8)
+			{UC10: Tra cứu phiếu đặt\\\& xác nhận đặt cọc};
+
+		% Tác nhân bên trái (cách xa khung hệ thống)
+		\node[archbox, minimum width=3.0cm, fill=husLightPurple, draw=husPurple, text=husPurple]
+			(a1) at (-9.8, 4.4) {Quản trị chuỗi\\(Chain Admin)};
+		\node[archbox, minimum width=3.0cm, fill=husLightBlue, draw=husNavy, text=husNavy]
+			(a2) at (-9.8, 1.5) {Quản lý cơ sở\\(QuanLyKS)};
+		\node[archbox, minimum width=3.0cm, fill=husLightTeal, draw=husTeal, text=husTeal]
+			(a3) at (-9.8, -1.6) {Lễ tân\\(LeTan)};
+		\node[archbox, minimum width=3.0cm, fill=husLightAmber, draw=husAmber, text=husAmber]
+			(a4) at (-9.8, -5.1) {Buồng phòng\\(BuongPhong)};
+
+		% Tác nhân bên phải
+		\node[archbox, minimum width=3.0cm, fill=husLightBlue, draw=husSky, text=husSky]
+			(a5) at (9.8, 2.2) {Kế toán\\(KeToan)};
+		\node[archbox, minimum width=3.0cm, fill=husLightGreen, draw=husGreen, text=husGreen]
+			(a6) at (9.8, -2.6) {Khách hàng\\(Online Portal)};
+
+		% Kết nối hoàn toàn trong hành lang trống, tuyệt đối không cắt qua chữ/elip
+		\draw[arr, draw=husPurple] (a1.east) -- (uc1.west);
+		\draw[arr, draw=husPurple] (a1.east) -- ++(0.6,0) |- (uc2.west);
+		\draw[arr, draw=husPurple] (a1.north) -- ++(0,1.2) -| (0.1,3.4) -- (uc7.west);
+
+		\draw[arr, draw=husNavy] (a2.east) -- ++(0.95,0) |- (uc2.west);
+		\draw[arr, draw=husNavy] (a2.east) -- ++(0.95,0) |- (uc3.west);
+		\draw[arr, draw=husNavy] (a2.east) -- ++(0.95,0) |- (uc6.west);
+
+		\draw[arr, draw=husTeal] (a3.east) -- ++(1.3,0) |- (uc3.west);
+		\draw[arr, draw=husTeal] (a3.east) -- ++(1.3,0) |- (uc4.west);
+		\draw[arr, draw=husTeal] (a3.east) -- ++(1.3,0) |- (uc5.west);
+
+		\draw[arr, draw=husAmber] (a4.east) -- (uc6.west);
+
+		\draw[arr, draw=husSky] (a5.west) -- ++(-0.8,0) |- (uc7.east);
+		\draw[arr, draw=husSky] (a5.west) -- ++(-0.8,0) |- (uc8.east);
+		\draw[arr, draw=husSky] (a5.east) -- ++(0.7,0) |- (0.1,-7.3) -- (0.1,-3.2) -- (uc5.east);
+
+		\draw[arr, draw=husGreen] (a6.west) -- ++(-0.8,0) |- (uc9.east);
+		\draw[arr, draw=husGreen] (a6.west) -- ++(-0.8,0) |- (uc10.east);
+	\end{tikzpicture}%
+	}
+	\caption{Biểu đồ Use Case tổng quát của hệ thống HotelDB Chain.}
+	\label{fig:c1-usecase}
+\end{figure}
+
+Chi tiết các nhóm yêu cầu chức năng được tổng hợp theo 6 phân hệ chính trong Bảng~\ref{tab:c1-func-req}.
+
+\begin{table}[H]
+	\centering
+	\caption{Đặc tả các nhóm yêu cầu chức năng của hệ thống HotelDB Chain.}
+	\label{tab:c1-func-req}
+	\small
+	\begin{tabularx}{\textwidth}{>{\bfseries}l l X}
+		\toprule
+		\rowcolor{tblhead}
+		\tabhead{Mã} & \tabhead{Phân hệ} & \tabhead{Mô tả chức năng cốt lõi} \\
+		\midrule
+		FR01 & Quản trị chuỗi & Quản lý danh sách khách sạn (\code{KHACH\_SAN}), danh mục hạng phòng chuẩn, danh mục dịch vụ toàn chuỗi và gán nhân sự làm việc tại một hoặc nhiều cơ sở theo vai trò. \\
+		\addlinespace
+		FR02 & Định giá động \& Chính sách & Cấu hình giá cơ bản theo từng cơ sở, giá theo mùa (có độ ưu tiên), hệ số cuối tuần theo thứ, lịch ngày lễ toàn chuỗi, mã khuyến mãi và bảng chính sách thuế/phí/hủy riêng cho mỗi cơ sở. \\
+		\addlinespace
+		FR03 & Đặt phòng \& Lưu trú & Tìm phòng trống đa tiêu chí, tạo phiếu đặt nhiều phòng chống trùng tuyệt đối, giữ phòng online 15 phút, xác nhận đặt cọc, đổi ngày (gia hạn/rút ngắn), đổi phòng có lưu vết, check-in, quản lý khách ở cùng, ghi nhận dịch vụ, check-out và hủy phòng theo chính sách. \\
+		\addlinespace
+		FR04 & Tài chính \& Hóa đơn & Lập hóa đơn tự động khi check-out với đầy đủ thuế VAT, phí dịch vụ, phụ thu nhận sớm/trả muộn, giảm giá; hỗ trợ tách hóa đơn, gộp hóa đơn đoàn và ghi nhận sổ cái thanh toán bất biến (\code{DatCoc}, \code{ThanhToan}, \code{HoanTien}). \\
+		\addlinespace
+		FR05 & Buồng phòng \& Bảo trì & Tự động sinh phiếu dọn phòng khi khách check-out, phân công và cập nhật trạng thái dọn phòng (\code{ChoDon} $\rightarrow$ \code{DangDon} $\rightarrow$ \code{HoanThanh}); lập lịch bảo trì theo khoảng ngày và tự động chặn đặt phòng trùng lịch bảo trì. \\
+		\addlinespace
+		FR06 & Báo cáo KPI \& Kiểm toán & Thống kê doanh thu theo tháng/cơ sở/hạng phòng/dịch vụ, tính toán các chỉ số Occupancy, ADR, RevPAR theo khoảng ngày tùy chọn; lưu vết tự động nhật ký hệ thống và lịch sử thay đổi giá. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+%----------------------------------------------------------------------------------------
+\section{Yêu cầu phi chức năng}
+\label{sec:c1-nonfunctional}
+
+Đối với một hệ thống hướng trọng tâm vào Cơ sở dữ liệu, các yêu cầu phi chức năng đóng vai trò quyết định chất lượng kỹ thuật của đồ án:
+\begin{itemize}
+	\item \textbf{Tính toàn vẹn và nhất quán dữ liệu (ACID Compliance):} Mọi nghiệp vụ ghi nhận đa bảng (tạo phiếu đặt nhiều phòng, đổi ngày, đổi phòng, check-out lập hóa đơn, tách/gộp hóa đơn) phải thực thi trong giao dịch (\code{TRANSACTION}) nguyên tử trên InnoDB. Nếu bất kỳ bước nào vi phạm ràng buộc (ví dụ 1 trong 3 phòng bị trùng lịch), toàn bộ giao dịch phải \code{ROLLBACK} hoàn toàn.
+	\item \textbf{An toàn đồng thời (Concurrency Safety):} Dưới tải đồng thời cao (kiểm thử với 20 phiên gửi yêu cầu đặt cùng 1 phòng trong cùng khoảng ngày), hệ thống chỉ cho phép duy nhất 1 phiên thành công, 19 phiên còn lại nhận thông báo lỗi rõ ràng mà không gây rò rỉ dữ liệu hay treo khóa bế tắc (deadlock).
+	\item \textbf{Hiệu năng truy vấn:} Các truy vấn tìm phòng trống, lịch phòng theo tháng và báo cáo KPI toàn chuỗi phải tận dụng chỉ mục composite (index range scan), tránh quét toàn bảng (\code{ALL} full table scan) trên các bảng giao dịch lớn.
+	\item \textbf{Bảo mật và kiểm soát truy cập nhiều lớp:} Bảo vệ mật khẩu bằng thuật toán băm \code{bcrypt} (hỗ trợ nâng cấp tự động từ SHA-256 cũ), chống tấn công SQL Injection bằng PDO Prepared Statements (\code{EMULATE\_PREPARES = false}), chống CSRF trên mọi form POST, khóa tài khoản 15 phút sau 5 lần đăng nhập sai, tự động hết phiên sau 30 phút không hoạt động, che giấu số CCCD mặc định và kiểm tra quyền sở hữu cơ sở trên từng bản ghi để chống IDOR.
+	\item \textbf{Khả năng triển khai và sao lưu khôi phục:} Đóng gói hoàn chỉnh bằng Docker Compose để dựng môi trường chỉ với một lệnh, đi kèm kịch bản sao lưu nhất quán (\code{--single-transaction --routines --triggers --events}) và kiểm thử khôi phục tự động vào CSDL tạm.
+\end{itemize}
+
+%----------------------------------------------------------------------------------------
+\section{Lựa chọn công nghệ và Kiến trúc hệ thống}
+\label{sec:c1-architecture}
+
+\subsection{Ngăn xếp công nghệ sử dụng}
+
+Để bảo đảm tính thuần khiết về mặt học thuật (tập trung trực tiếp vào SQL chuẩn và các cơ chế của HQTCSDL thay vì bị che khuất bởi ORM), nhóm lựa chọn ngăn xếp công nghệ tối giản, minh bạch và ổn định cao (Bảng~\ref{tab:c1-tech}).
+
+\begin{table}[H]
+	\centering
+	\caption{Ngăn xếp công nghệ của hệ thống HotelDB Chain.}
+	\label{tab:c1-tech}
+	\small
+	\begin{tabularx}{\textwidth}{>{\bfseries}l l X}
+		\toprule
+		\rowcolor{tblhead}
+		\tabhead{Tầng} & \tabhead{Công nghệ} & \tabhead{Vai trò và lý do lựa chọn} \\
+		\midrule
+		Cơ sở dữ liệu & MariaDB 10.11+ (InnoDB) & Hỗ trợ đầy đủ giao dịch ACID, \code{CHECK} constraint thực thi thật, \code{STORED GENERATED} column, CTE đệ quy, Window Function, Event Scheduler và chuẩn Role (\code{SET DEFAULT ROLE})~\cite{mariadb2024docs}. \\
+		\addlinespace
+		Tầng ứng dụng & PHP 8.2 thuần + PDO & Gọi trực tiếp Stored Procedure/Function và truy vấn tham số hóa qua PDO Prepared Statements, không dùng ORM che giấu SQL; dễ dàng kiểm soát biến phiên \code{@app\_user}, \code{@app\_ks}. \\
+		\addlinespace
+		Tầng giao diện & Bootstrap 5 + Chart.js & Xây dựng giao diện quản trị trực quan, phản hồi tốt trên nhiều kích thước màn hình và vẽ biểu đồ cột/đường cho báo cáo KPI chuỗi~\cite{bootstrap2024docs,chartjs2024docs}. \\
+		\addlinespace
+		Kiểm thử \& Dữ liệu & Python 3 & Viết công cụ sinh dữ liệu mẫu nhất quán (\code{generate\_seed.py}) và bộ kiểm thử tự động 10 kịch bản đa luồng (\code{tests/run\_tests.py}). \\
+		\addlinespace
+		Triển khai & Docker Compose + Nginx 1.25 & Tách biệt 3 container độc lập (\code{nginx}, \code{php-fpm}, \code{mariadb}), tự động nạp toàn bộ 7 file SQL khởi tạo và bật \code{event\_scheduler=ON}. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Kiến trúc 3 tầng tổng thể}
+
+Hệ thống \textbf{HotelDB Chain} được thiết kế theo mô hình kiến trúc 3 tầng (3-Tier Architecture) tách biệt rõ ràng giữa tầng trình diễn, tầng nghiệp vụ ứng dụng và tầng cơ sở dữ liệu như thể hiện ở Hình~\ref{fig:c1-arch}. Đặc biệt, phần lớn các quy tắc toàn vẹn nghiêm ngặt nhất (chống đặt trùng, tính giá động, vòng đời phiếu đặt, sổ cái bất biến, nhật ký kiểm toán) được đặt sâu trong \textbf{Tầng Cơ sở dữ liệu} nhằm bảo đảm ngay cả khi có nhiều kênh truy cập khác nhau (Web nội bộ, Cổng đặt phòng online, hay công cụ quản trị SQL), dữ liệu vẫn luôn nhất quán tuyệt đối.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% TẦNG 1: PRESENTATION TIER (tiêu đề đặt bên trong khung, tách hẳn khỏi hộp)
+		\node[font=\footnotesize\bfseries, text=husSky] (t1hdr) at (0, 8.6)
+			{TẦNG 1: TẦNG TRÌNH DIỄN (PRESENTATION TIER -- NGINX 1.25 + TRÌNH DUYỆT)};
+		\node[subbox, text width=4.4cm, fill=husLightBlue] (p1) at (-5.4, 6.6)
+			{\textbf{Cổng Quản trị Nội bộ}\\25+ trang PHP + Bootstrap 5\\(Dashboard, Lịch phòng, Đặt phòng)};
+		\node[subbox, text width=4.4cm, fill=husLightGreen] (p2) at (0, 6.6)
+			{\textbf{Cổng Đặt phòng Online}\\(\code{web/online/})\\Tìm phòng, Giữ 15', Tra cứu};
+		\node[subbox, text width=4.4cm, fill=husLightTeal] (p3) at (5.4, 6.6)
+			{\textbf{Trực quan hóa KPI}\\Chart.js + Xuất CSV\\(Occupancy, ADR, RevPAR)};
+
+		\begin{scope}[on background layer]
+			\node[tierframe, draw=husSky, fill=husLightGray, fit=(t1hdr)(p1)(p2)(p3)] (t1) {};
+		\end{scope}
+
+		% TẦNG 2: APPLICATION TIER (tiêu đề đặt bên trong khung, tách hẳn khỏi hộp)
+		\node[font=\footnotesize\bfseries, text=husNavy] (t2hdr) at (0, 3.2)
+			{TẦNG 2: TẦNG ỨNG DỤNG (APPLICATION TIER -- PHP 8.2 FPM)};
+		\node[subbox, text width=4.4cm, fill=white] (a1) at (-5.4, 1.0)
+			{\textbf{Xác thực \& Bảo mật}\\(\code{auth.php})\\bcrypt, CSRF, Lockout 5 lần,\\Timeout 30', Che CCCD};
+		\node[subbox, text width=4.4cm, fill=white] (a2) at (0, 1.0)
+			{\textbf{Ngữ cảnh Đa cơ sở}\\(\code{active\_hotel\_id()})\\RBAC 5 vai trò + Anti-IDOR\\(HTTP 403 trên bản ghi)};
+		\node[subbox, text width=4.4cm, fill=white] (a3) at (5.4, 1.0)
+			{\textbf{Truy cập Dữ liệu PDO}\\(\code{db.php})\\Prepared Statements\\Truyền \code{@app\_user}, \code{@app\_ks}};
+
+		\begin{scope}[on background layer]
+			\node[tierframe, draw=husNavy, fill=husLightBlue!35, fit=(t2hdr)(a1)(a2)(a3)] (t2) {};
+		\end{scope}
+
+		% TẦNG 3: DATABASE TIER (tiêu đề đặt bên trong khung, tách hẳn khỏi hộp)
+		\node[font=\footnotesize\bfseries, text=husAmber] (t3hdr) at (0, -2.6)
+			{TẦNG 3: TẦNG CƠ SỞ DỮ LIỆU (DATABASE TIER -- MARIADB 10.11 INNODB)};
+		\node[subbox, text width=3.3cm, fill=husLightAmber] (d1) at (-6.0, -4.6)
+			{\textbf{26 Bảng InnoDB}\\PK/FK/UK/CHECK\\Cột GENERATED\\\code{PHONG\_DEM} PK};
+		\node[subbox, text width=3.3cm, fill=husLightBlue] (d2) at (-2.0, -4.6)
+			{\textbf{12 Functions \&}\\\textbf{19 Procedures}\\Giá động, Lock\\Deadlock Retry 3x};
+		\node[subbox, text width=3.3cm, fill=husLightRed] (d3) at (2.0, -4.6)
+			{\textbf{14 Triggers}\\State Machine\\Sổ cái bất biến\\Audit tự động};
+		\node[subbox, text width=3.3cm, fill=husLightPurple] (d4) at (6.0, -4.6)
+			{\textbf{10 Views, 2 Events}\\\textbf{\& 4 DB Roles}\\Auto No-Show\\Nhả phòng 15'};
+
+		\begin{scope}[on background layer]
+			\node[tierframe, draw=husAmber, fill=husLightAmber!25, fit=(t3hdr)(d1)(d2)(d3)(d4)] (t3) {};
+		\end{scope}
+
+		% Mũi tên nằm hoàn toàn trong khoảng trắng rộng giữa các khung
+		\draw[arr, line width=1.1pt] (t1.south) -- node[lbl, right=6pt]{HTTP/HTTPS (GET/POST + CSRF Token)} (t2.north);
+		\draw[arr, line width=1.1pt] (t2.south) -- node[lbl, right=6pt]{PDO TCP/IP (\code{CALL sp\_*}, \code{SELECT v\_*}, \code{@app\_user})} (t3.north);
+	\end{tikzpicture}%
+	}
+	\caption{Kiến trúc 3 tầng tổng thể của hệ thống HotelDB Chain.}
+	\label{fig:c1-arch}
+\end{figure}

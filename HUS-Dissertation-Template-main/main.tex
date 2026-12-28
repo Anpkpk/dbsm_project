@@ -1,0 +1,191 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BÁO CÁO ĐỒ ÁN MÔN HỌC CƠ SỞ DỮ LIỆU
+% Hệ thống Quản lý Chuỗi Khách sạn (HotelDB Chain)
+% Trường Đại học Khoa học Tự nhiên - ĐHQGHN (HUS-VNU)
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\documentclass[
+12pt,
+oneside,
+english,
+doublespacing,
+nolistspacing,
+liststotoc,
+parskip,
+headsepline,
+chapterinoneline,
+]{HUSdissertation}
+
+\usepackage[utf8]{vietnam}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\allowdisplaybreaks
+
+\usepackage[backend=bibtex,style=numeric,citestyle=ieee,natbib=true]{biblatex}
+\addbibresource{main.bib}
+
+\usepackage[autostyle=true]{csquotes}
+
+%----------------------------------------------------------------------------------------
+%	CÁC PACKAGE BỔ TRỢ
+%----------------------------------------------------------------------------------------
+
+\RequirePackage{setlst}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{float}
+\usepackage{subfigure}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage{titlesec}
+
+\titleformat{\section}
+{\normalfont\fontsize{13}{15}\bfseries}{\thesection}{1em}{}
+
+\titleformat{\subsection}
+{\normalfont\fontsize{13}{15}\bfseries\itshape}{\thesubsection}{1em}{}
+
+\titleformat{\subsubsection}
+{\normalfont\fontsize{13}{15}\itshape}{\thesubsubsection}{1em}{}
+
+\usepackage{fancyvrb}
+\fvset{tabsize=4,vspace=0pt,fontsize=\footnotesize}
+
+\usepackage{longtable}
+\usepackage[figuresright]{rotating}
+\usepackage{tabularx}
+\usepackage{fontawesome5}
+
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,backgrounds}
+
+\usepackage{indentfirst}
+\setlength{\parindent}{0.5cm}
+
+% Tải các style TikZ dùng chung cho toàn bộ báo cáo
+\input{tikzstyles}
+
+% Tiện ích định dạng inline code an toàn (cho phép ngắt dòng tại dấu gạch dưới, chống tràn lề)
+\let\oldunderscore\_
+\renewcommand{\_}{\oldunderscore\allowbreak}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\tabhead}[1]{\textbf{#1}}
+\definecolor{tblhead}{HTML}{EAF3FA}
+\definecolor{tblstripe}{HTML}{F7FAFC}
+\emergencystretch=3em
+
+%----------------------------------------------------------------------------------------
+%	THÔNG TIN ĐỒ ÁN
+%----------------------------------------------------------------------------------------
+
+\author{Nhóm 4: Nguyễn Huy Hoàng An (23001573) -- Nguyễn Tiến Dũng (23001585)}
+\thesistitle{Thiết kế và Xây dựng Hệ thống Cơ sở Dữ liệu Quản lý Chuỗi Khách sạn (HotelDB Chain)}
+
+\supervisor{Giảng viên hướng dẫn môn Cơ sở dữ liệu}
+\supervisorr{}
+
+\field{Học phần: Cơ sở dữ liệu}
+\program{Khoa Toán -- Cơ -- Tin học}
+\doctype{Báo cáo Đồ án Môn học}
+
+\university{\href{http://hus.vnu.edu.vn}{Trường Đại học Khoa học Tự nhiên}}
+\department{\href{http://mim.hus.vnu.edu.vn}{Khoa Toán -- Cơ -- Tin học}}
+
+\AtBeginDocument{
+	\hypersetup{pdftitle=\ttitle}
+	\hypersetup{pdfauthor=\authorname}
+}
+
+\begin{document}
+
+\lstset{style=codeSQL}
+
+\frontmatter
+\pagestyle{plain}
+
+% TRANG BÌA CHÍNH & PHỤ
+\include{main-cover}
+\include{sub-cover}
+
+% LỜI CẢM ƠN
+\begin{acknowledgements}
+	\addchaptertocentry{\acknowledgementname}
+	\thispagestyle{empty}
+	Lời đầu tiên, nhóm sinh viên thực hiện xin bày tỏ lòng biết ơn chân thành và sâu sắc tới Quý thầy cô giảng dạy học phần \textbf{Cơ sở dữ liệu} tại Khoa Toán -- Cơ -- Tin học, Trường Đại học Khoa học Tự nhiên, Đại học Quốc gia Hà Nội. Những kiến thức nền tảng vững chắc về mô hình dữ liệu quan hệ, lý thuyết chuẩn hóa, giao dịch (transaction), kiểm soát đồng thời (concurrency control) và tối ưu hóa truy vấn mà thầy cô truyền đạt trong suốt học kỳ đã giúp nhóm định hình kiến trúc và giải quyết triệt để các bài toán thực tế phức tạp trong đề tài.
+
+	Nhóm cũng xin cảm ơn các bạn sinh viên trong lớp đã trao đổi, đóng góp nhiều ý kiến quý báu trong quá trình phân tích nghiệp vụ, thiết kế lược đồ thực thể -- liên kết và kiểm thử kịch bản tranh chấp dữ liệu.
+
+	Mặc dù nhóm đã nỗ lực tối đa để hoàn thiện hệ thống \textbf{HotelDB Chain} từ tầng cơ sở dữ liệu MariaDB, tầng ứng dụng Web PHP 8 PDO đến quy trình đóng gói Docker và kiểm thử tự động, báo cáo chắc chắn vẫn khó tránh khỏi những thiếu sót nhất định. Nhóm rất mong nhận được những nhận xét, góp ý từ Quý thầy cô để có thể tiếp tục hoàn thiện hệ thống tốt hơn trong tương lai.
+
+	\vspace{1.2cm}
+	\begin{flushright}
+		\textit{Hà Nội, tháng \the\month{} năm \the\year{}}\\
+		\textbf{Nhóm sinh viên thực hiện}\\
+		Nguyễn Huy Hoàng An -- Nguyễn Tiến Dũng
+	\end{flushright}
+\end{acknowledgements}
+
+% MỤC LỤC, DANH MỤC HÌNH VẼ, DANH MỤC BẢNG
+\begin{spacing}{1.15}
+	\tableofcontents
+\end{spacing}
+
+\begin{spacing}{1.15}
+	\listoffigures
+\end{spacing}
+
+\begin{spacing}{1.15}
+	\listoftables
+\end{spacing}
+
+% DANH MỤC TỪ VIẾT TẮT
+\begin{abbreviations}{ll}
+\textbf{ACID} & Atomicity, Consistency, Isolation, Durability (4 tính chất giao dịch)\\
+\textbf{ADR} & Average Daily Rate (Giá phòng bình quân theo ngày)\\
+\textbf{BCNF} & Boyce--Codd Normal Form (Dạng chuẩn Boyce--Codd)\\
+\textbf{CCCD} & Căn cước công dân\\
+\textbf{CSDL} & Cơ sở dữ liệu\\
+\textbf{CSRF} & Cross-Site Request Forgery (Tấn công giả mạo yêu cầu liên trang)\\
+\textbf{CTE} & Common Table Expression (Biểu thức bảng chung)\\
+\textbf{DBMS} & Database Management System (Hệ quản trị cơ sở dữ liệu)\\
+\textbf{DDL / DML} & Data Definition Language / Data Manipulation Language\\
+\textbf{ERD} & Entity--Relationship Diagram (Sơ đồ thực thể -- liên kết)\\
+\textbf{FK / PK / UK} & Foreign Key / Primary Key / Unique Key\\
+\textbf{HQTCSDL} & Hệ quản trị cơ sở dữ liệu\\
+\textbf{IDOR} & Insecure Direct Object Reference (Tham chiếu đối tượng trực tiếp không an toàn)\\
+\textbf{KPI} & Key Performance Indicator (Chỉ số đo lường hiệu suất chính)\\
+\textbf{MVC} & Model--View--Controller\\
+\textbf{NF} & Normal Form (Dạng chuẩn: 1NF, 2NF, 3NF)\\
+\textbf{OTA} & Online Travel Agency (Đại lý du lịch trực tuyến)\\
+\textbf{PDO} & PHP Data Objects (Giao diện truy cập CSDL của PHP)\\
+\textbf{PMS} & Property Management System (Hệ thống quản lý khách sạn)\\
+\textbf{RBAC} & Role-Based Access Control (Kiểm soát truy cập dựa trên vai trò)\\
+\textbf{RevPAR} & Revenue Per Available Room (Doanh thu trên mỗi phòng khả dụng)\\
+\textbf{SQL} & Structured Query Language (Ngôn ngữ truy vấn có cấu trúc)\\
+\textbf{VAT} & Value-Added Tax (Thuế giá trị gia tăng)\\
+\textbf{XSS} & Cross-Site Scripting (Tấn công chèn mã kịch bản liên trang)\\
+\end{abbreviations}
+
+% NỘI DUNG CHÍNH CÁC CHƯƠNG
+\mainmatter
+\pagestyle{plain}
+
+\include{Chapters/Chapter0}
+\include{Chapters/Chapter1}
+\include{Chapters/Chapter2}
+\include{Chapters/Chapter3}
+\include{Chapters/Chapter4}
+\include{Chapters/Chapter5}
+\include{Chapters/Chapter6}
+
+% TÀI LIỆU THAM KHẢO
+\begin{spacing}{1.15}
+	\printbibliography[heading=bibintoc, title=Tài liệu tham khảo]
+\end{spacing}
+
+% PHỤ LỤC
+\appendix
+\include{Appendices/AppendixA}
+\include{Appendices/AppendixB}
+
+\end{document}

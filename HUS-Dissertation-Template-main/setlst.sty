@@ -1,0 +1,124 @@
+\usepackage{listings}
+\usepackage[dvipsnames]{xcolor}
+
+%----------------------------------------------------------------------------------------
+\renewcommand{\ttdefault}{pcr}
+\newenvironment{pcr}{\fontfamily{pcr}\selectfont}
+
+\definecolor{backcolor}{HTML}{F8FAFC}
+\definecolor{darkpink}{rgb}{0.75,0.25,0.5}
+\definecolor{cadetblue}{rgb}{.6,.8,.8}
+\definecolor{sqlBlue}{HTML}{0B4F8A}
+\definecolor{sqlGreen}{HTML}{166534}
+\definecolor{sqlRed}{HTML}{991B1B}
+\definecolor{sqlGray}{HTML}{64748B}
+
+%----------------------------------------------------------------------------------------
+
+\lstset{
+	tabsize			= 4,
+	breaklines		= true,
+	basicstyle		= \linespread{1.05}\ttfamily\color{black}\scriptsize,
+	identifierstyle	= \ttfamily\color{black},
+	keywordstyle	= \ttfamily\color{sqlBlue}\bfseries,
+	stringstyle		= \ttfamily\color{sqlRed},
+	commentstyle	= \itshape\color{sqlGray},
+	frame			= single,
+	framesep		= 4pt,
+	numbers			= left,
+	stepnumber		= 1,
+	upquote			= true,
+	numberstyle		= \tiny\color{Gray},
+	backgroundcolor	= \color{backcolor},
+	rulecolor		= \color{lightgray},
+	showstringspaces= false,
+	keepspaces		= true,
+	belowcaptionskip= 0.8\baselineskip,
+	xleftmargin		= 12pt,
+	framexleftmargin= 8pt,
+	numbersep		= 7pt,
+	columns			= flexible
+}
+
+%----------------------------------------------------------------------------------------
+
+\lstdefinestyle{codeSQL} {
+	language		= SQL,
+	basicstyle		= \linespread{1.05}\ttfamily\color{black}\scriptsize,
+	keywordstyle	= \ttfamily\color{sqlBlue}\bfseries,
+	stringstyle		= \ttfamily\color{sqlRed},
+	commentstyle	= \itshape\color{sqlGreen},
+	morekeywords	= {DELIMITER,SIGNAL,SQLSTATE,MESSAGE_TEXT,ENGINE,InnoDB,ENUM,TINYINT,BIGINT,DECIMAL,DATETIME,TIMESTAMP,STORED,GENERATED,ALWAYS,PROCEDURE,FUNCTION,TRIGGER,EVENT,RETURNS,DETERMINISTIC,READS,MODIFIES,DECLARE,HANDLER,CONDITION,SQLEXCEPTION,CONTINUE,EXIT,ITERATE,LEAVE,REPEAT,UNTIL,WHILE,LOOP,ELSEIF,BEFORE,AFTER,EACH,ROW,NEW,OLD,START,TRANSACTION,COMMIT,ROLLBACK,SAVEPOINT,FOR,UPDATE,LOCK,SHARE,MODE,RECURSIVE,WITH,OVER,PARTITION,ROW_NUMBER,COALESCE,IFNULL,DATEDIFF,DAYOFWEEK,DATE_ADD,CURRENT_TIMESTAMP,CURRENT_DATE,ROLE,DEFAULT,GRANT,REVOKE,EXPLAIN,ANALYZE,SHOW,VIEW,SCHEDULE,EVERY,STARTS,ON,COMPLETION,PRESERVE},
+	morecomment		= [l]{--},
+	morecomment		= [s]{/*}{*/}
+}
+
+%----------------------------------------------------------------------------------------
+
+\lstdefinestyle{codePHP} {
+	language		= PHP,
+	basicstyle		= \linespread{1.05}\ttfamily\color{black}\scriptsize,
+	keywordstyle	= \ttfamily\color{sqlBlue}\bfseries,
+	stringstyle		= \ttfamily\color{sqlRed},
+	commentstyle	= \itshape\color{sqlGreen},
+	morekeywords	= {declare,strict_types,fn,match,readonly,PDO,PDOStatement,PDOException,password_hash,password_verify,PASSWORD_BCRYPT,hash_equals,random_bytes,bin2hex,htmlspecialchars,ENT_QUOTES,http_response_code,session_regenerate_id},
+}
+
+%----------------------------------------------------------------------------------------
+
+\lstdefinestyle{codeC} {
+	language		= [ISO]C++,
+	basicstyle		= \linespread{1.05}\ttfamily\color{black}\scriptsize,
+	keywordstyle	= \ttfamily\color{sqlBlue}\bfseries,
+	stringstyle		= \ttfamily\color{sqlRed},
+	commentstyle	= \itshape\color{sqlGreen}
+}
+
+%----------------------------------------------------------------------------------------
+
+\lstdefinestyle{plaintext} {
+	language		= bash,
+	basicstyle		= \linespread{1.05}\ttfamily\color{black}\scriptsize,
+	keywordstyle	= \ttfamily\color{black}\bfseries,
+	stringstyle		= \ttfamily\color{black},
+	commentstyle	= \itshape\color{gray},
+	showtabs		= false
+}
+
+%----------------------------------------------------------------------------------------
+
+\lstdefinestyle{codePython} {
+	language		= Python,
+	basicstyle		= \linespread{1.05}\ttfamily\color{black}\scriptsize,
+	keywordstyle	= \ttfamily\color{sqlBlue}\bfseries,
+	stringstyle		= \ttfamily\color{sqlRed},
+	commentstyle	= \itshape\color{sqlGreen},
+	morekeywords	= {self,async,await,True,False,None}
+}
+
+%----------------------------------------------------------------------------------------
+
+\definecolor{tergreen}{rgb}{0,0.6,0}
+\definecolor{tergray}{rgb}{0.5,0.5,0.5}
+\definecolor{termauve}{rgb}{0.58,0,0.82}
+\definecolor{terminalbgcolor}{HTML}{1E293B}
+\definecolor{terminalrulecolor}{HTML}{0F172A}
+\lstdefinestyle{console} {
+	backgroundcolor	= \color{terminalbgcolor},
+	basicstyle		= \linespread{1.05}\ttfamily\color{white}\scriptsize,
+	identifierstyle	= \ttfamily\color{white}\scriptsize,
+	breaklines		= true,
+	captionpos		= b,
+	commentstyle	= \color{tergreen},
+	frame			= single,
+	keepspaces		= true,
+	keywordstyle	= \color{cyan},
+	language		= {},
+	numbers			= none,
+	framerule		= 1.2pt,
+	rulecolor		= \color{terminalrulecolor},
+	showspaces		= false,
+	showstringspaces= false,
+	showtabs		= false,
+	tabsize			= 2
+}

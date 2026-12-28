@@ -1,0 +1,107 @@
+%----------------------------------------------------------------------------------------
+%	ĐỊNH NGHĨA BẢNG MÀU VÀ STYLE TIKZ DÙNG CHUNG CHO TOÀN BỘ BÁO CÁO
+%----------------------------------------------------------------------------------------
+
+\definecolor{husNavy}{HTML}{1B365D}
+\definecolor{husSky}{HTML}{007FC3}
+\definecolor{husLightBlue}{HTML}{EBF5FB}
+\definecolor{husTeal}{HTML}{0E7490}
+\definecolor{husLightTeal}{HTML}{ECFEFF}
+\definecolor{husGreen}{HTML}{15803D}
+\definecolor{husLightGreen}{HTML}{F0FDF4}
+\definecolor{husAmber}{HTML}{B45309}
+\definecolor{husLightAmber}{HTML}{FFFBEB}
+\definecolor{husRed}{HTML}{B91C1C}
+\definecolor{husLightRed}{HTML}{FEF2F2}
+\definecolor{husPurple}{HTML}{6D28D9}
+\definecolor{husLightPurple}{HTML}{F5F3FF}
+\definecolor{husGray}{HTML}{475569}
+\definecolor{husLightGray}{HTML}{F8FAFC}
+\definecolor{husBorder}{HTML}{94A3B8}
+
+\tikzset{
+	>=Stealth,
+	% Hộp kiến trúc & khối xử lý
+	archbox/.style={
+		rectangle, rounded corners=4pt, draw=husNavy, line width=0.9pt,
+		fill=husLightBlue, text=husNavy, font=\small\bfseries,
+		align=center, minimum height=1.0cm, inner sep=6pt
+	},
+	subbox/.style={
+		rectangle, rounded corners=3pt, draw=husSky, line width=0.7pt,
+		fill=white, text=black, font=\footnotesize,
+		align=center, minimum height=0.85cm, inner sep=5pt
+	},
+	tierframe/.style={
+		rectangle, rounded corners=6pt, draw=husBorder, dashed, line width=0.9pt,
+		inner sep=10pt
+	},
+	% ERD chuẩn Peter Chen
+	erd entity/.style={
+		rectangle, draw=husNavy, line width=1pt,
+		fill=husLightBlue, text=husNavy, font=\footnotesize\bfseries,
+		align=center, minimum width=2.8cm, minimum height=0.85cm, inner sep=4pt
+	},
+	erd weak/.style={
+		rectangle, draw=husNavy, double, double distance=1.5pt, line width=0.8pt,
+		fill=husLightAmber, text=husNavy, font=\footnotesize\bfseries,
+		align=center, minimum width=2.8cm, minimum height=0.85cm, inner sep=4pt
+	},
+	erd rel/.style={
+		diamond, aspect=2.1, draw=husTeal, line width=0.9pt,
+		fill=husLightTeal, text=husNavy, font=\scriptsize\bfseries,
+		align=center, inner sep=2pt
+	},
+	erd attr/.style={
+		ellipse, draw=husGray, line width=0.65pt,
+		fill=white, text=black, font=\scriptsize,
+		align=center, inner sep=2pt, minimum height=0.55cm
+	},
+	erd pk/.style={
+		erd attr, draw=husNavy, fill=husLightAmber, font=\scriptsize\bfseries
+	},
+	% Flowchart & State machine
+	fc start/.style={
+		rectangle, rounded corners=12pt, draw=husNavy, line width=1pt,
+		fill=husNavy, text=white, font=\footnotesize\bfseries,
+		align=center, minimum width=3.2cm, minimum height=0.8cm, inner sep=5pt
+	},
+	fc proc/.style={
+		rectangle, rounded corners=3pt, draw=husSky, line width=0.9pt,
+		fill=husLightBlue, text=black, font=\footnotesize,
+		align=center, minimum width=3.8cm, minimum height=0.85cm, inner sep=5pt
+	},
+	fc dec/.style={
+		diamond, aspect=2.2, draw=husAmber, line width=0.9pt,
+		fill=husLightAmber, text=black, font=\footnotesize\bfseries,
+		align=center, inner sep=3pt
+	},
+	fc end/.style={
+		rectangle, rounded corners=12pt, draw=husGreen, line width=1pt,
+		fill=husLightGreen, text=husGreen, font=\footnotesize\bfseries,
+		align=center, minimum width=3.4cm, minimum height=0.8cm, inner sep=5pt
+	},
+	state node/.style={
+		rectangle, rounded corners=6pt, draw=husNavy, line width=1pt,
+		fill=husLightBlue, text=husNavy, font=\footnotesize\bfseries,
+		align=center, minimum width=2.5cm, minimum height=0.95cm, inner sep=5pt
+	},
+	state final/.style={
+		rectangle, rounded corners=6pt, draw=husGreen, line width=1.1pt,
+		fill=husLightGreen, text=husGreen, font=\footnotesize\bfseries,
+		align=center, minimum width=2.5cm, minimum height=0.95cm, inner sep=5pt
+	},
+	state err/.style={
+		rectangle, rounded corners=6pt, draw=husRed, line width=1.1pt,
+		fill=husLightRed, text=husRed, font=\footnotesize\bfseries,
+		align=center, minimum width=2.5cm, minimum height=0.95cm, inner sep=5pt
+	},
+	% Mũi tên & nhãn
+	arr/.style={->, line width=0.9pt, draw=husNavy},
+	arrdashed/.style={->, dashed, line width=0.85pt, draw=husGray},
+	arrred/.style={->, line width=0.9pt, draw=husRed},
+	arrgreen/.style={->, line width=0.9pt, draw=husGreen},
+	lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt, text=black},
+	card/.style={font=\scriptsize\bfseries, fill=white, inner sep=1pt, text=husRed}
+}
+

@@ -1,0 +1,717 @@
+%----------------------------------------------------------------------------------------
+%	CHƯƠNG 2: PHÂN TÍCH VÀ THIẾT KẾ CƠ SỞ DỮ LIỆU
+%----------------------------------------------------------------------------------------
+
+\chapter{Phân tích và Thiết kế Cơ sở dữ liệu}
+\label{Chapter2}
+
+Chương này trình bày đầy đủ quy trình thiết kế Cơ sở dữ liệu cho hệ thống \textbf{HotelDB Chain} theo phương pháp chuẩn của Elmasri \& Navathe~\cite{elmasri2016fundamentals}: bắt đầu từ mô hình hóa khái niệm bằng Sơ đồ Thực thể -- Liên kết (ERD) chuẩn Peter Chen cho từng phân hệ, ánh xạ sang mô hình quan hệ gồm \textbf{26 bảng}, đặc tả chi tiết từng bảng và ràng buộc toàn vẹn, chứng minh lược đồ đạt dạng chuẩn 3NF, và cuối cùng là chiến lược thiết kế \textbf{16 chỉ mục composite} tối ưu hiệu năng truy vấn.
+
+%----------------------------------------------------------------------------------------
+\section{Mô hình Thực thể -- Liên kết (ERD chuẩn Peter Chen)}
+\label{sec:c2-erd}
+
+Do hệ thống có 26 thực thể/bảng dữ liệu với nhiều mối liên kết nghiệp vụ đan xen, việc gộp toàn bộ vào một sơ đồ duy nhất sẽ làm giảm độ rõ nét khi in ấn. Vì vậy, nhóm phân rã mô hình ERD chuẩn Peter Chen (hình chữ nhật biểu diễn thực thể, hình thoi biểu diễn liên kết, hình elip biểu diễn thuộc tính cốt lõi và gạch chân biểu diễn khóa chính) thành 3 phân hệ logic tương ứng với 3 miền nghiệp vụ chính.
+
+\subsection{Phân hệ 1: Cấu trúc Chuỗi khách sạn, Phòng và Nhân sự}
+
+Phân hệ này mô hình hóa kiến trúc đa cơ sở (multi-hotel). Một \code{KHACH\_SAN} kinh doanh nhiều \code{LOAI\_PHONG} thông qua thực thể liên kết \code{KHACH\_SAN\_LOAI\_PHONG} (chứa \code{GiaCoBan} riêng của từng cơ sở). Mỗi phòng vật lý (\code{PHONG}) sử dụng khóa chính thay thế \code{PhongID} để cho phép các khách sạn khác nhau cùng có số phòng trùng nhau (ví dụ \code{101}, \code{201}) trong khi vẫn duy trì ràng buộc duy nhất \code{UNIQUE(MaKS, SoPhong)}. Tương tự, quan hệ nhiều--nhiều giữa \code{NHAN\_VIEN} và \code{KHACH\_SAN} được tách qua \code{NHAN\_VIEN\_KHACH\_SAN} mang thuộc tính \code{VaiTro}, cho phép một nhân sự đảm nhiệm vai trò tại một hoặc nhiều cơ sở (Hình~\ref{fig:c2-erd-p1}).
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Thực thể chính bố trí rộng thoáng
+		\node[erd entity] (nv) at (-10.0, 0) {NHAN\_VIEN};
+		\node[erd rel] (r_lv) at (-5.0, 0) {Làm việc};
+		\node[erd entity] (ks) at (0, 0) {KHACH\_SAN};
+		\node[erd entity, fill=husLightAmber] (nvks) at (-5.0, -3.2) {NHAN\_VIEN\_\\KHACH\_SAN};
+
+		\node[erd rel] (r_kslp) at (5.2, 2.8) {Kinh doanh};
+		\node[erd entity] (lp) at (10.6, 2.8) {LOAI\_PHONG};
+		\node[erd entity, fill=husLightAmber] (kslp) at (5.2, -0.4) {KHACH\_SAN\_\\LOAI\_PHONG};
+		\node[erd rel] (r_co) at (5.2, -3.4) {Có phòng};
+		\node[erd entity] (p) at (10.6, -3.4) {PHONG};
+
+		% Thuộc tính NHAN_VIEN (phía trên, cách rộng)
+		\node[erd pk] (nv_pk) at (-12.2, 2.2) {\underline{MaNV}};
+		\node[erd attr] (nv_user) at (-9.8, 2.6) {TenDangNhap};
+		\node[erd attr] (nv_qt) at (-6.8, 2.2) {LaQuanTriChuoi};
+		\draw (nv.north west) -- (nv_pk.south);
+		\draw (nv.north) -- (nv_user.south);
+		\draw (nv.north east) -- (nv_qt.south);
+
+		% Thuộc tính KHACH_SAN (đặt phía dưới để nhường hành lang trên-phải hoàn toàn thoáng)
+		\node[erd pk] (ks_pk) at (-1.8, -2.2) {\underline{MaKS}};
+		\node[erd attr] (ks_code) at (0.0, -2.6) {MaCode};
+		\node[erd attr] (ks_ten) at (1.8, -2.2) {TenKS};
+		\draw (ks.south west) -- (ks_pk.north);
+		\draw (ks.south) -- (ks_code.north);
+		\draw (ks.south east) -- (ks_ten.north);
+
+		% Thuộc tính LOAI_PHONG
+		\node[erd pk] (lp_pk) at (8.4, 4.7) {\underline{MaLoai}};
+		\node[erd attr] (lp_ten) at (10.6, 5.0) {TenLoai};
+		\node[erd attr] (lp_gia) at (12.8, 4.7) {GiaNgay};
+		\draw (lp.north west) -- (lp_pk.south);
+		\draw (lp.north) -- (lp_ten.south);
+		\draw (lp.north east) -- (lp_gia.south);
+
+		% Thuộc tính KSLP & NVKS & PHONG
+		\node[erd attr] (kslp_gia) at (8.4, -0.4) {GiaCoBan};
+		\draw (kslp.east) -- (kslp_gia.west);
+
+		\node[erd attr] (nvks_vt) at (-5.0, -5.0) {VaiTro};
+		\draw (nvks.south) -- (nvks_vt.north);
+
+		\node[erd pk] (p_pk) at (8.4, -5.3) {\underline{PhongID}};
+		\node[erd attr] (p_so) at (10.6, -5.6) {SoPhong};
+		\node[erd attr] (p_tt) at (12.8, -5.3) {TrangThai};
+		\draw (p.south west) -- (p_pk.north);
+		\draw (p.south) -- (p_so.north);
+		\draw (p.south east) -- (p_tt.north);
+
+		% Đường liên kết + lực lượng (hoàn toàn thoáng, không cắt bất kỳ hình nào)
+		\draw[line width=0.9pt] (ks.north) |- node[card, pos=0.25, right=3pt]{1} (r_kslp.west);
+		\draw[line width=0.9pt] (r_kslp.east) -- node[card, above]{N} (lp.west);
+		\draw[dashed, line width=0.8pt] (r_kslp.south) -- (kslp.north);
+
+		\draw[line width=0.9pt] (kslp.south) -- node[card, right]{1} (r_co.north);
+		\draw[line width=0.9pt] (r_co.east) -- node[card, above]{N} (p.west);
+
+		\draw[line width=0.9pt] (ks.west) -- node[card, above]{M} (r_lv.east);
+		\draw[line width=0.9pt] (r_lv.west) -- node[card, above]{N} (nv.east);
+		\draw[dashed, line width=0.8pt] (r_lv.south) -- (nvks.north);
+	\end{tikzpicture}%
+	}
+	\caption{Sơ đồ ERD chuẩn Peter Chen -- Phân hệ 1: Cấu trúc Chuỗi, Phòng và Nhân sự.}
+	\label{fig:c2-erd-p1}
+\end{figure}
+
+\subsection{Phân hệ 2: Định giá Động, Chính sách và Khuyến mãi}
+
+Phân hệ 2 giải quyết bài toán biến động giá theo thời gian và đặc thù từng cơ sở (Hình~\ref{fig:c2-erd-p2}). Mỗi cặp \code{(MaKS, MaLoai)} trong \code{KHACH\_SAN\_LOAI\_PHONG} có thể liên kết với nhiều khung giá theo mùa (\code{GIA\_THEO\_MUA}, phân giải trùng khoảng ngày bằng \code{DoUuTien}) và tối đa 7 hệ số theo thứ trong tuần (\code{GIA\_CUOI\_TUAN}). Bảng \code{NGAY\_LE} lưu các ngày lễ chung toàn chuỗi với hệ số nhân riêng và có độ ưu tiên cao hơn hệ số cuối tuần. Bảng \code{CHINH\_SACH} gắn quan hệ 1--1 với \code{KHACH\_SAN} để lưu toàn bộ tham số thuế VAT, phí dịch vụ, phụ thu nhận sớm/trả muộn và thời hạn hủy miễn phí.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Hàng trên (cách rộng hoàn toàn)
+		\node[erd entity] (ks) at (-7.2, 2.6) {KHACH\_SAN};
+		\node[erd rel] (r_cs) at (-2.0, 2.6) {Áp dụng};
+		\node[erd entity] (cs) at (3.2, 2.6) {CHINH\_SACH};
+		\node[erd entity] (nl) at (10.2, 2.6) {NGAY\_LE};
+
+		% Hàng giữa
+		\node[erd rel] (r_km) at (-7.2, -0.6) {Phát hành};
+		\node[erd entity] (km) at (-7.2, -3.6) {KHUYEN\_MAI};
+
+		\node[erd entity, fill=husLightAmber] (kslp) at (2.2, -1.0) {KHACH\_SAN\_\\LOAI\_PHONG};
+		\node[erd rel] (r_gtm) at (-1.8, -3.8) {Định giá mùa};
+		\node[erd entity] (gtm) at (-1.8, -6.4) {GIA\_THEO\_MUA};
+
+		\node[erd rel] (r_gct) at (6.2, -3.8) {Hệ số thứ};
+		\node[erd entity] (gct) at (6.2, -6.4) {GIA\_CUOI\_TUAN};
+
+		\node[erd entity] (lsg) at (10.2, -1.0) {LICH\_SU\_GIA};
+
+		% Thuộc tính tách rời rõ ràng
+		\node[erd attr] (cs_a1) at (0.6, 4.6) {ThueVAT};
+		\node[erd attr] (cs_a2) at (3.2, 5.0) {PhiDichVu};
+		\node[erd attr] (cs_a3) at (6.0, 4.6) {PhanTramCoc};
+		\draw (cs.north west) -- (cs_a1.south);
+		\draw (cs.north) -- (cs_a2.south);
+		\draw (cs.north east) -- (cs_a3.south);
+
+		\node[erd pk] (nl_pk) at (9.0, 4.6) {\underline{Ngay}};
+		\node[erd attr] (nl_hs) at (11.6, 4.6) {HeSo};
+		\draw (nl.north west) -- (nl_pk.south);
+		\draw (nl.north east) -- (nl_hs.south);
+
+		\node[erd pk] (km_pk) at (-9.0, -5.6) {\underline{MaKM}};
+		\node[erd attr] (km_gt) at (-5.6, -5.6) {GiaTriGiam};
+		\draw (km.south west) -- (km_pk.north);
+		\draw (km.south east) -- (km_gt.north);
+
+		\node[erd attr] (gtm_a) at (-1.8, -8.0) {TuNgay, DenNgay, Gia, DoUuTien};
+		\draw (gtm.south) -- (gtm_a.north);
+
+		\node[erd attr] (gct_a) at (6.2, -8.0) {ThuTrongTuan, HeSo};
+		\draw (gct.south) -- (gct_a.north);
+
+		% Đường kết nối
+		\draw[line width=0.9pt] (ks.east) -- node[card, above]{1} (r_cs.west);
+		\draw[line width=0.9pt] (r_cs.east) -- node[card, above]{1} (cs.west);
+
+		\draw[line width=0.9pt] (ks.south) -- node[card, right=3pt]{1 (tuỳ chọn)} (r_km.north);
+		\draw[line width=0.9pt] (r_km.south) -- node[card, right=3pt]{N} (km.north);
+
+		\draw[line width=0.9pt] (kslp.south west) -| node[card, pos=0.75, right=3pt]{1} (r_gtm.north);
+		\draw[line width=0.9pt] (r_gtm.south) -- node[card, right=3pt]{N} (gtm.north);
+
+		\draw[line width=0.9pt] (kslp.south east) -| node[card, pos=0.75, right=3pt]{1} (r_gct.north);
+		\draw[line width=0.9pt] (r_gct.south) -- node[card, right=3pt]{N} (gct.north);
+
+		\draw[arrdashed] (kslp.east) -- node[lbl, above]{Trigger ghi vết} (lsg.west);
+	\end{tikzpicture}%
+	}
+	\caption{Sơ đồ ERD chuẩn Peter Chen -- Phân hệ 2: Định giá Động, Chính sách và Khuyến mãi.}
+	\label{fig:c2-erd-p2}
+\end{figure}
+
+\subsection{Phân hệ 3: Đặt phòng, Lưu trú, Dịch vụ và Tài chính}
+
+Phân hệ 3 là trái tim vận hành của toàn bộ hệ thống (Hình~\ref{fig:c2-erd-p3}). Một \code{KHACH\_HANG} thực hiện nhiều \code{DAT\_PHONG}. Mỗi \code{DAT\_PHONG} có thể đặt đồng thời nhiều phòng thông qua \code{CHI\_TIET\_DAT\_PHONG}, và mỗi đêm của từng phòng được vật chất hóa thành một dòng duy nhất trong bảng \code{PHONG\_DEM} với khóa chính ghép \code{(PhongID, Ngay)} nhằm triệt tiêu hoàn toàn khả năng bán trùng phòng. Trong quá trình lưu trú, phiếu đặt liên kết với \code{KHACH\_LUU\_TRU} (người ở cùng), \code{SU\_DUNG\_DICH\_VU}, \code{HOA\_DON} (có khóa ngoại tự tham chiếu \code{MaHDGoc} phục vụ tách/gộp hóa đơn) và sổ cái bất biến \code{THANH\_TOAN}.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Hàng 1: KHACH_HANG -> DAT_PHONG -> HOA_DON
+		\node[erd entity] (kh) at (-10.2, 3.0) {KHACH\_HANG};
+		\node[erd rel] (r_dat) at (-5.2, 3.0) {Đặt};
+		\node[erd entity, fill=husLightBlue] (dp) at (0, 3.0) {DAT\_PHONG};
+		\node[erd rel] (r_lap) at (5.2, 3.0) {Lập};
+		\node[erd entity, fill=husLightGreen] (hd) at (10.2, 3.0) {HOA\_DON};
+
+		% Hàng 2: 5 thực thể con giãn cách đều nhau
+		\node[erd entity] (klt) at (-10.2, -3.4) {KHACH\_LUU\_TRU};
+
+		\node[erd rel] (r_ct) at (-4.8, -0.6) {Chi tiết};
+		\node[erd entity, fill=husLightAmber] (ctdp) at (-4.8, -3.4) {CHI\_TIET\_\\DAT\_PHONG};
+
+		\node[erd rel] (r_pd) at (0.2, -0.6) {Giữ đêm};
+		\node[erd entity, fill=husLightRed] (pd) at (0.2, -3.4) {PHONG\_DEM};
+
+		\node[erd rel] (r_sd) at (5.2, -0.6) {Dùng DV};
+		\node[erd entity] (sddv) at (5.2, -3.4) {SU\_DUNG\_\\DICH\_VU};
+
+		\node[erd rel] (r_tt) at (10.2, -0.6) {Thu/Chi};
+		\node[erd entity, fill=husLightPurple] (tt) at (10.2, -3.4) {THANH\_TOAN};
+
+		% Hàng 3: PHONG, DICH_VU
+		\node[erd entity] (p) at (-2.3, -6.4) {PHONG};
+		\node[erd entity] (dv) at (5.2, -6.4) {DICH\_VU};
+
+		% Kết nối hàng 1
+		\draw[line width=0.9pt] (kh.east) -- node[card, above]{1} (r_dat.west);
+		\draw[line width=0.9pt] (r_dat.east) -- node[card, above]{N} (dp.west);
+		\draw[line width=0.9pt] (dp.east) -- node[card, above]{1} (r_lap.west);
+		\draw[line width=0.9pt] (r_lap.east) -- node[card, above]{N} (hd.west);
+
+		% Tự tham chiếu HOA_DON (tách/gộp)
+		\draw[arr, draw=husGreen] (hd.north) -- ++(0,1.0) -- ++(2.3,0) |- node[lbl, right, pos=0.25]{MaHDGoc (Tách/Gộp)} (hd.east);
+
+		% Kết nối từ DAT_PHONG xuống 4 nhánh qua thanh phân phối y = 1.3 (không cắt nhau)
+		\draw[line width=0.9pt] (dp.south) -- (0, 1.3);
+		\draw[line width=0.9pt] (-10.2, 1.3) -- (5.2, 1.3);
+		\draw[line width=0.9pt] (-10.2, 1.3) -- node[card, right=3pt]{1 : N} (klt.north);
+		\draw[line width=0.9pt] (-4.8, 1.3) -- node[card, right=2pt]{1} (r_ct.north);
+		\draw[line width=0.9pt] (0.2, 1.3) -- node[card, right=2pt]{1} (r_pd.north);
+		\draw[line width=0.9pt] (5.2, 1.3) -- node[card, right=2pt]{1} (r_sd.north);
+
+		\draw[line width=0.9pt] (r_ct.south) -- node[card, right=2pt]{N} (ctdp.north);
+		\draw[line width=0.9pt] (r_pd.south) -- node[card, right=2pt]{N} (pd.north);
+		\draw[line width=0.9pt] (r_sd.south) -- node[card, right=2pt]{N} (sddv.north);
+
+		\draw[line width=0.9pt] (hd.south) -- node[card, right=2pt]{1} (r_tt.north);
+		\draw[line width=0.9pt] (r_tt.south) -- node[card, right=2pt]{N} (tt.north);
+
+		% Kết nối hàng 3
+		\draw[line width=0.9pt] (ctdp.south) |- node[card, pos=0.25, left=2pt]{N} (p.west);
+		\draw[line width=0.9pt] (pd.south) |- node[card, pos=0.25, right=2pt]{N} (p.east);
+		\draw[line width=0.9pt] (sddv.south) -- node[card, right=2pt]{N : 1} (dv.north);
+	\end{tikzpicture}%
+	}
+	\caption{Sơ đồ ERD chuẩn Peter Chen -- Phân hệ 3: Đặt phòng, Lưu trú, Dịch vụ và Tài chính.}
+	\label{fig:c2-erd-p3}
+\end{figure}
+
+%----------------------------------------------------------------------------------------
+\section{Ánh xạ sang Mô hình Quan hệ (26 bảng)}
+\label{sec:c2-relational}
+
+Từ mô hình ERD khái niệm cùng các yêu cầu vận hành (buồng phòng, bảo trì, nhật ký kiểm toán, lịch sử đổi phòng và lịch sử giá), lược đồ CSDL quan hệ của \textbf{HotelDB Chain} được chuẩn hóa thành đúng \textbf{26 bảng} lưu trữ trên InnoDB (\code{utf8mb4\_unicode\_ci}), phân thành 4 phân hệ như sơ đồ tổng quan tại Hình~\ref{fig:c2-schema-map}.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Nhóm 1: Tổ chức & Danh mục (9 bảng)
+		\node[archbox, text width=7.5cm, align=left, fill=husLightBlue, font=\scriptsize] (g1) at (-6.4, 4.0) {
+			\textbf{NHÓM 1: CHUỖI, PHÒNG \& NHÂN SỰ (9 bảng)}\\[3pt]
+			1. \code{KHACH\_SAN} (\underline{MaKS}, MaCode, ...)\\
+			2. \code{LOAI\_PHONG} (\underline{MaLoai}, TenLoai, GiaNgay)\\
+			3. \code{KHACH\_SAN\_LOAI\_PHONG} (\underline{MaKS, MaLoai})\\
+			4. \code{PHONG} (\underline{PhongID}, MaKS, SoPhong, TrangThai)\\
+			5. \code{KHACH\_HANG} (\underline{MaKH}, HoTen, CCCD, SDT)\\
+			6. \code{NHAN\_VIEN} (\underline{MaNV}, TenDangNhap, MatKhau)\\
+			7. \code{NHAN\_VIEN\_KHACH\_SAN} (\underline{MaNV, MaKS}, VaiTro)\\
+			8. \code{DICH\_VU} (\underline{MaDV}, TenDV, DonGia)\\
+			9. \code{KHACH\_SAN\_DICH\_VU} (\underline{MaKS, MaDV}, DonGia)
+		};
+
+		% Nhóm 2: Giá động & Chính sách (5 bảng)
+		\node[archbox, text width=7.5cm, align=left, fill=husLightAmber, draw=husAmber, text=black, font=\scriptsize] (g2) at (6.4, 4.0) {
+			\textbf{\textcolor{husAmber}{NHÓM 2: GIÁ ĐỘNG \& CHÍNH SÁCH (5 bảng)}}\\[3pt]
+			10. \code{GIA\_THEO\_MUA} (\underline{MaGiaMua}, MaKS, MaLoai, ...)\\
+			11. \code{GIA\_CUOI\_TUAN} (\underline{MaKS, MaLoai, ThuTrongTuan})\\
+			12. \code{NGAY\_LE} (\underline{Ngay}, Ten, HeSo)\\
+			13. \code{CHINH\_SACH} (\underline{MaKS}, ThueVAT, PhiDichVu, ...)\\
+			14. \code{KHUYEN\_MAI} (\underline{MaKM}, LoaiGiam, GiaTriGiam)
+		};
+
+		% Nhóm 3: Đặt phòng, Lưu trú & Tài chính (8 bảng)
+		\node[archbox, text width=7.5cm, align=left, fill=husLightGreen, draw=husGreen, text=black, font=\scriptsize] (g3) at (-6.4, -3.6) {
+			\textbf{\textcolor{husGreen}{NHÓM 3: ĐẶT PHÒNG \& TÀI CHÍNH (8 bảng)}}\\[3pt]
+			15. \code{DAT\_PHONG} (\underline{MaDP}, MaPhieu, MaKS, TrangThai)\\
+			16. \code{CHI\_TIET\_DAT\_PHONG} (\underline{MaDP, PhongID}, DonGia)\\
+			17. \code{PHONG\_DEM} (\underline{PhongID, Ngay}, MaDP, DonGia)\\
+			18. \code{LICH\_SU\_DOI\_PHONG} (\underline{MaLSDP}, PhongIDCu/Moi)\\
+			19. \code{KHACH\_LUU\_TRU} (\underline{MaKLT}, MaDP, PhongID)\\
+			20. \code{SU\_DUNG\_DICH\_VU} (\underline{MaSD}, MaDP, MaDV, ThanhTien*)\\
+			21. \code{HOA\_DON} (\underline{MaHD}, SoHoaDon, MaHDGoc, TongTien*)\\
+			22. \code{THANH\_TOAN} (\underline{MaTT}, Loai, SoTien, PhuongThuc)
+		};
+
+		% Nhóm 4: Vận hành & Kiểm toán (4 bảng)
+		\node[archbox, text width=7.5cm, align=left, fill=husLightPurple, draw=husPurple, text=black, font=\scriptsize] (g4) at (6.4, -3.6) {
+			\textbf{\textcolor{husPurple}{NHÓM 4: VẬN HÀNH \& KIỂM TOÁN (4 bảng)}}\\[3pt]
+			23. \code{CONG\_VIEC\_BUONG\_PHONG} (\underline{MaCV}, PhongID, TrangThai)\\
+			24. \code{LICH\_BAO\_TRI} (\underline{MaBT}, PhongID, TuNgay, DenNgay)\\
+			25. \code{NHAT\_KY\_HE\_THONG} (\underline{MaNK}, MaKS, BangDuLieu, ...)\\
+			26. \code{LICH\_SU\_GIA} (\underline{MaLS}, MaKS, MaLoai, GiaCu, GiaMoi)
+		};
+
+		% Mũi tên liên kết giữa 4 phân hệ (nằm gọn trong hành lang rộng 4.8cm)
+		\draw[arr, line width=1pt] (g1.east) -- node[lbl, above]{FK (MaKS, MaLoai)} (g2.west);
+		\draw[arr, line width=1pt] (g1.south) -- node[lbl, right=4pt]{FK (MaKS, PhongID, MaKH, MaNV, MaDV)} (g3.north);
+		\draw[arr, line width=1pt] (g2.south) -- node[lbl, right=4pt]{Trigger \code{LICH\_SU\_GIA}} (g4.north);
+		\draw[arr, line width=1pt] (g3.east) -- node[lbl, above]{Check-out $\rightarrow$ Dọn phòng} (g4.west);
+	\end{tikzpicture}%
+	}
+	\caption{Bản đồ tổng quan 26 bảng trong lược đồ quan hệ HotelDB Chain (dấu * biểu thị cột \code{STORED GENERATED}).}
+	\label{fig:c2-schema-map}
+\end{figure}
+
+%----------------------------------------------------------------------------------------
+\section{Đặc tả chi tiết 26 bảng dữ liệu}
+\label{sec:c2-tables}
+
+Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, khóa chính (PK), khóa ngoại (FK), khóa duy nhất (UK), giá trị mặc định và ràng buộc kiểm tra (\code{CHECK}) của đầy đủ 26 bảng trong tập tin \code{database/01\_schema.sql}.
+
+\subsection{Nhóm 1: Danh mục Chuỗi, Phòng, Khách hàng, Nhân sự và Dịch vụ}
+
+\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+	\caption{Đặc tả các bảng thuộc Nhóm 1 (bảng 1 đến bảng 9).}
+	\label{tab:c2-group1}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+
+	\multicolumn{4}{l}{\textbf{Bảng 1. \code{KHACH\_SAN}} -- Danh mục các cơ sở khách sạn trong chuỗi} \\
+	\midrule
+	MaKS & INT & PK, AI & Mã định danh cơ sở khách sạn \\
+	MaCode & VARCHAR(10) & NOT NULL, UK & Mã viết tắt duy nhất (ví dụ: \code{HN01}, \code{DN01}, \code{SG01}) \\
+	TenKS & VARCHAR(150) & NOT NULL & Tên chính thức của cơ sở khách sạn \\
+	DiaChi, ThanhPho & VARCHAR(255/80) & NOT NULL & Địa chỉ chi tiết và thành phố trực thuộc \\
+	SDT, Email & VARCHAR(15/100) & NULL & Thông tin liên hệ của cơ sở \\
+	HangSao & TINYINT & CHECK (1..5) & Xếp hạng sao (1 đến 5 sao) \\
+	GioNhanPhong & TIME & DEFAULT 14:00 & Giờ nhận phòng tiêu chuẩn (tính phụ thu nhận sớm) \\
+	GioTraPhong & TIME & DEFAULT 12:00 & Giờ trả phòng tiêu chuẩn (tính phụ thu trả muộn) \\
+	TrangThai & ENUM & DEFAULT HoatDong & \code{HoatDong} hoặc \code{TamNgung} \\
+	NgayTao & DATETIME & DEFAULT NOW & Thời điểm khởi tạo hồ sơ cơ sở \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 2. \code{LOAI\_PHONG}} -- Danh mục hạng phòng chuẩn toàn chuỗi} \\
+	\midrule
+	MaLoai & VARCHAR(10) & PK & Mã hạng phòng (\code{STD}, \code{DLX}, \code{SUI}, \code{FAM}) \\
+	TenLoai & VARCHAR(50) & NOT NULL, UK & Tên hiển thị hạng phòng \\
+	GiaNgay & DECIMAL(12,0) & CHECK ($>0$) & Giá tham chiếu mặc định toàn chuỗi (VNĐ) \\
+	SucChua & TINYINT & CHECK (1..10) & Số khách tối đa tiêu chuẩn \\
+	DienTich & DECIMAL(5,1) & NULL & Diện tích trung bình ($\text{m}^2$) \\
+	MoTa & VARCHAR(255) & NULL & Mô tả tiện nghi hạng phòng \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 3. \code{KHACH\_SAN\_LOAI\_PHONG}} -- Cấu hình giá cơ bản hạng phòng theo cơ sở} \\
+	\midrule
+	MaKS, MaLoai & INT, VARCHAR(10) & PK, FK & Liên kết \code{KHACH\_SAN} (CASCADE) \& \code{LOAI\_PHONG} (RESTRICT) \\
+	GiaCoBan & DECIMAL(12,0) & CHECK ($>0$) & Giá niêm yết cơ bản tại cơ sở cụ thể \\
+	TrangThai & TINYINT(1) & DEFAULT 1 & 1: đang mở bán, 0: tạm ngưng \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 4. \code{PHONG}} -- Danh mục phòng vật lý toàn chuỗi} \\
+	\midrule
+	PhongID & INT & PK, AI & Khóa thay thế toàn cục tránh trùng số phòng giữa các cơ sở \\
+	MaKS & INT & NOT NULL, FK & Cơ sở sở hữu phòng (tham chiếu kép tới \code{KHACH\_SAN\_LOAI\_PHONG}) \\
+	SoPhong & VARCHAR(10) & UK(MaKS,SoPhong) & Số phòng hiển thị (ví dụ \code{101}, \code{202}) \\
+	Tang & TINYINT & CHECK (1..50) & Số tầng của phòng \\
+	MaLoai & VARCHAR(10) & NOT NULL, FK & Hạng phòng của phòng vật lý \\
+	TrangThai & ENUM & DEFAULT Trong & \code{Trong}, \code{DangO}, \code{DonDep}, \code{BaoTri} \\
+	GhiChu & VARCHAR(255) & NULL & Ghi chú tình trạng đặc biệt \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 5. \code{KHACH\_HANG}} -- Hồ sơ khách hàng dùng chung toàn chuỗi} \\
+	\midrule
+	MaKH & INT & PK, AI & Mã khách hàng duy nhất toàn chuỗi \\
+	HoTen & VARCHAR(100) & NOT NULL & Họ và tên đầy đủ \\
+	GioiTinh & ENUM & DEFAULT Nam & \code{Nam}, \code{Nu}, \code{Khac} \\
+	NgaySinh & DATE & NULL & Ngày sinh khách hàng \\
+	CCCD & VARCHAR(20) & NOT NULL, UK & Số CCCD hoặc Hộ chiếu duy nhất (được che khi hiển thị) \\
+	SDT & VARCHAR(15) & CHECK REGEXP & Số điện thoại khớp \code{\^{}[0-9+ ]\{9,15\}\$} \\
+	Email & VARCHAR(100) & CHECK LIKE & Định dạng email hợp lệ \code{\%\_@\_\%.\_\%} \\
+	DiaChi, QuocTich & VARCHAR(255/50) & DEFAULT VN & Địa chỉ và quốc tịch \\
+	NgayTao & DATETIME & DEFAULT NOW & Thời điểm đăng ký hồ sơ \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 6. \code{NHAN\_VIEN}} -- Tài khoản và hồ sơ nhân viên} \\
+	\midrule
+	MaNV & INT & PK, AI & Mã nhân viên \\
+	HoTen, ChucVu & VARCHAR(100/50) & NOT NULL & Họ tên và chức danh công việc \\
+	GioiTinh, NgaySinh & ENUM, DATE & NULL & Thông tin cá nhân \\
+	SDT, Email & VARCHAR(15/100) & UK(Email) & Liên hệ nhân viên \\
+	Luong & DECIMAL(12,0) & CHECK ($\ge 0$) & Lương cơ bản (VNĐ) \\
+	NgayVaoLam & DATE & DEFAULT TODAY & Ngày bắt đầu làm việc \\
+	TenDangNhap & VARCHAR(50) & NOT NULL, UK & Tên đăng nhập duy nhất \\
+	MatKhau & VARCHAR(255) & NOT NULL & Chuỗi băm \code{bcrypt} (tự nâng cấp từ SHA-256) \\
+	LaQuanTriChuoi & TINYINT(1) & DEFAULT 0 & 1: quyền quản trị toàn chuỗi \\
+	TrangThai & TINYINT(1) & DEFAULT 1 & 1: đang làm việc, 0: đã nghỉ \\
+	SoLanDangNhapSai & INT & DEFAULT 0 & Đếm số lần sai mật khẩu liên tiếp (khóa ở lần thứ 5) \\
+	KhoaDen & DATETIME & NULL & Mốc thời gian mở khóa tài khoản (khóa 15 phút) \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 7. \code{NHAN\_VIEN\_KHACH\_SAN}} -- Phân bổ nhân sự và vai trò theo cơ sở} \\
+	\midrule
+	MaNV, MaKS & INT, INT & PK, FK & Tham chiếu \code{NHAN\_VIEN} và \code{KHACH\_SAN} (ON DELETE CASCADE) \\
+	VaiTro & ENUM & NOT NULL & \code{QuanLyKS}, \code{LeTan}, \code{KeToan}, \code{BuongPhong} \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 8. \code{DICH\_VU}} -- Danh mục dịch vụ dùng chung toàn chuỗi} \\
+	\midrule
+	MaDV & INT & PK, AI & Mã dịch vụ \\
+	TenDV & VARCHAR(100) & NOT NULL, UK & Tên dịch vụ (Giặt ủi, Đưa đón sân bay, Buffet sáng, Spa...) \\
+	DonGia & DECIMAL(12,0) & CHECK ($\ge 0$) & Đơn giá tham chiếu mặc định \\
+	DonViTinh & VARCHAR(20) & DEFAULT lan & Đơn vị tính (\code{lần}, \code{lượt}, \code{suất}, \code{chai}) \\
+	TrangThai & TINYINT(1) & DEFAULT 1 & Trạng thái sử dụng \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 9. \code{KHACH\_SAN\_DICH\_VU}} -- Giá bán dịch vụ riêng tại từng cơ sở} \\
+	\midrule
+	MaKS, MaDV & INT, INT & PK, FK & Tham chiếu \code{KHACH\_SAN} (CASCADE) \& \code{DICH\_VU} (RESTRICT) \\
+	DonGia & DECIMAL(12,0) & CHECK ($\ge 0$) & Đơn giá thực tế bán tại cơ sở \\
+	TrangThai & TINYINT(1) & DEFAULT 1 & 1: đang phục vụ, 0: tạm ngưng \\
+\end{longtable}
+
+\subsection{Nhóm 2: Định giá Động, Chính sách và Khuyến mãi}
+
+\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+	\caption{Đặc tả các bảng thuộc Nhóm 2 (bảng 10 đến bảng 14).}
+	\label{tab:c2-group2}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+
+	\multicolumn{4}{l}{\textbf{Bảng 10. \code{GIA\_THEO\_MUA}} -- Khung giá mùa cao điểm / chiến dịch theo cơ sở} \\
+	\midrule
+	MaGiaMua & INT & PK, AI & Mã khung giá theo mùa \\
+	MaKS, MaLoai & INT, VARCHAR(10) & FK & Tham chiếu \code{KHACH\_SAN\_LOAI\_PHONG(MaKS, MaLoai)} \\
+	TenMua & VARCHAR(100) & NOT NULL & Tên mùa / chiến dịch (ví dụ: Cao điểm hè, Lễ hội pháo hoa) \\
+	TuNgay, DenNgay & DATE & CHECK ($\ge$) & Khoảng ngày hiệu lực (\code{DenNgay >= TuNgay}) \\
+	Gia & DECIMAL(12,0) & CHECK ($>0$) & Mức giá đêm áp dụng thay thế cho giá cơ bản \\
+	DoUuTien & INT & DEFAULT 1 & Độ ưu tiên cao nhất thắng khi hai mùa chồng lấn ngày \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 11. \code{GIA\_CUOI\_TUAN}} -- Hệ số nhân giá theo thứ trong tuần} \\
+	\midrule
+	MaKS, MaLoai & INT, VARCHAR(10) & PK, FK & Tham chiếu \code{KHACH\_SAN\_LOAI\_PHONG} \\
+	ThuTrongTuan & TINYINT & PK, CHECK(1..7) & Khớp hàm \code{DAYOFWEEK()}: 1=CN, 6=T6, 7=T7 \\
+	HeSo & DECIMAL(4,2) & CHECK (0..5] & Hệ số nhân giá (ví dụ 1.15 hoặc 1.20) \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 12. \code{NGAY\_LE}} -- Lịch ngày lễ toàn chuỗi} \\
+	\midrule
+	Ngay & DATE & PK & Ngày lễ dương lịch hoặc âm lịch quy đổi \\
+	Ten & VARCHAR(100) & NOT NULL & Tên ngày lễ (Tết Dương lịch, 30/4--1/5, Quốc khánh 2/9...) \\
+	HeSo & DECIMAL(4,2) & CHECK (0..5] & Hệ số nhân giá ngày lễ (ưu tiên hơn cuối tuần) \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 13. \code{CHINH\_SACH}} -- Tham số thuế, phí, hủy phòng và nhận/trả theo cơ sở} \\
+	\midrule
+	MaKS & INT & PK, FK & Quan hệ 1--1 với \code{KHACH\_SAN} \\
+	HanHuyMienPhiGio & INT & DEFAULT 24 & Số giờ trước ngày nhận được hoàn 100\% tiền cọc \\
+	PhanTramCoc & DECIMAL(5,2) & DEFAULT 30.00 & Tỷ lệ tiền cọc tối thiểu (\%) \\
+	PhanTramPhiHuyMuon & DECIMAL(5,2) & DEFAULT 50.00 & Tỷ lệ phí giữ lại khi hủy muộn (\%) \\
+	PhanTramPhiNoShow & DECIMAL(5,2) & DEFAULT 100.00 & Tỷ lệ giữ cọc khi khách không đến (No-Show) \\
+	PhanTramPhiTraSom & DECIMAL(5,2) & DEFAULT 0.00 & Tỷ lệ phí trên các đêm chưa lưu trú khi trả phòng sớm \\
+	PhuThuNhanSomPct & DECIMAL(5,2) & DEFAULT 30.00 & Phụ thu (\%) giá đêm đầu nếu check-in sớm $> 2$ giờ \\
+	PhuThuTraMuonPct & DECIMAL(5,2) & DEFAULT 30.00 & Phụ thu (\%) giá đêm cuối nếu check-out muộn $> 2$ giờ \\
+	ThueVAT & DECIMAL(5,2) & DEFAULT 8.00 & Thuế suất VAT (\%) áp dụng khi lập hóa đơn \\
+	PhiDichVu & DECIMAL(5,2) & DEFAULT 5.00 & Phí phục vụ (\%) áp dụng trên tiền phòng và dịch vụ \\
+	NguongGiamGiaLeTan & DECIMAL(5,2) & DEFAULT 10.00 & Tỷ lệ giảm giá tối đa lễ tân được tự quyết \\
+	GiuPhongOnlinePhut & INT & DEFAULT 15 & Thời gian giữ phòng chờ cọc cho kênh đặt trực tuyến \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 14. \code{KHUYEN\_MAI}} -- Quản lý mã khuyến mãi (toàn chuỗi hoặc riêng cơ sở)} \\
+	\midrule
+	MaKM & VARCHAR(20) & PK & Mã voucher khuyến mãi (ví dụ \code{SUMMER15}, \code{VIP200K}) \\
+	TenKM & VARCHAR(120) & NOT NULL & Tên chương trình khuyến mãi \\
+	LoaiGiam & ENUM & DEFAULT PhanTram & \code{PhanTram} hoặc \code{SoTien} \\
+	GiaTriGiam & DECIMAL(12,2) & CHECK ($>0$) & Phần trăm giảm hoặc số tiền cố định \\
+	GiamToiDa & DECIMAL(12,0) & NULL & Mức trần giảm tối đa (khi giảm theo phần trăm) \\
+	DonToiThieu & DECIMAL(12,0) & DEFAULT 0 & Giá trị đơn tối thiểu để đủ điều kiện áp dụng \\
+	TuNgay, DenNgay & DATE & CHECK ($\ge$) & Thời hạn áp dụng khuyến mãi \\
+	MaKS & INT & FK (NULL) & \code{NULL}: áp dụng toàn chuỗi; khác \code{NULL}: riêng cơ sở \\
+	SoLuotToiDa, DaSuDung & INT & CHECK ($\ge 0$) & Giới hạn tổng lượt và số lượt đã tiêu thụ \\
+	TrangThai & TINYINT(1) & DEFAULT 1 & 1: đang kích hoạt, 0: đã tắt \\
+\end{longtable}
+
+\subsection{Nhóm 3: Đặt phòng, Tồn kho đêm, Lưu trú, Dịch vụ và Tài chính}
+
+\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+	\caption{Đặc tả các bảng thuộc Nhóm 3 (bảng 15 đến bảng 22).}
+	\label{tab:c2-group3}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+
+	\multicolumn{4}{l}{\textbf{Bảng 15. \code{DAT\_PHONG}} -- Phiếu đặt phòng trung tâm của hệ thống} \\
+	\midrule
+	MaDP & INT & PK, AI & Khóa chính nội bộ của phiếu đặt phòng \\
+	MaPhieu & VARCHAR(24) & NOT NULL, UK & Mã tra cứu thân thiện (\code{HN01-261224-0001}) \\
+	MaKS, MaKH, MaNV & INT & FK & Cơ sở tiếp nhận, khách đặt và nhân viên tạo (NULL nếu online) \\
+	Nguon & ENUM & DEFAULT TaiQuay & \code{TaiQuay}, \code{DienThoai}, \code{Website}, \code{OTA} \\
+	NgayDat & DATETIME & DEFAULT NOW & Thời điểm phát sinh đơn đặt \\
+	NgayNhan, NgayTra & DATE & CHECK ($>$) & Ngày nhận và ngày trả phòng (\code{NgayTra > NgayNhan}) \\
+	SoNguoi & TINYINT & CHECK ($\ge 1$) & Tổng số khách đăng ký \\
+	TienCoc & DECIMAL(12,0) & CHECK ($\ge 0$) & Số tiền đặt cọc dự kiến \\
+	MaKM, TienGiamKM & VARCHAR/DEC & FK (NULL) & Mã khuyến mãi áp dụng và số tiền giảm đã chốt \\
+	TrangThai & ENUM & DEFAULT DaDat & 6 trạng thái: \code{ChoCoc}, \code{DaDat}, \code{DaNhan}, \code{DaTra}, \code{DaHuy}, \code{NoShow} \\
+	GiuPhongDen & DATETIME & NULL & Hạn chót giữ phòng online (mặc định $+15$ phút) \\
+	MaXacMinh & VARCHAR(16) & NULL & Mã xác minh 6--8 ký tự gửi khách tra cứu online \\
+	ThoiGianCheckIn/Out & DATETIME & CHECK ($\ge$) & Thời điểm nhận phòng và trả phòng thực tế \\
+	GhiChu & VARCHAR(500) & NULL & Ghi chú yêu cầu đặc biệt của khách \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 16. \code{CHI\_TIET\_DAT\_PHONG}} -- Danh sách phòng thuộc phiếu đặt} \\
+	\midrule
+	MaDP, PhongID & INT, INT & PK, FK & Một phiếu đặt có thể chứa nhiều phòng vật lý \\
+	DonGia & DECIMAL(12,0) & CHECK ($>0$) & Đơn giá trung bình/đêm được chốt tại thời điểm đặt \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 17. \code{PHONG\_DEM}} -- Bảng tồn kho theo đêm (Cốt lõi chống đặt trùng)} \\
+	\midrule
+	PhongID, Ngay & INT, DATE & \textbf{PK ghép} & \textbf{Bảo chứng tuyệt đối: 1 phòng, 1 đêm, tối đa 1 phiếu đặt} \\
+	MaDP & INT & FK (CASCADE) & Phiếu đặt đang giữ đêm lưu trú \code{Ngay} $\in [\text{NgayNhan}, \text{NgayTra})$ \\
+	DonGia & DECIMAL(12,0) & CHECK ($>0$) & Giá chốt riêng cho đúng đêm \code{Ngay} (từ \code{fn\_gia\_dem}) \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 18. \code{LICH\_SU\_DOI\_PHONG}} -- Lưu vết các lần đổi phòng trong kỳ lưu trú} \\
+	\midrule
+	MaLSDP & INT & PK, AI & Mã lịch sử đổi phòng \\
+	MaDP & INT & FK (CASCADE) & Phiếu đặt phòng liên quan \\
+	PhongIDCu, PhongIDMoi & INT & FK & Phòng trước khi đổi và phòng mới được chuyển sang \\
+	GiuGiaCu & TINYINT(1) & DEFAULT 1 & 1: giữ nguyên giá cũ (nâng hạng miễn phí), 0: tính giá mới \\
+	LyDo, MaNV, ThoiGian & VARCHAR/INT/DT & NOT NULL & Lý do đổi phòng, nhân viên thao tác và thời điểm \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 19. \code{KHACH\_LUU\_TRU}} -- Danh sách khách ở cùng theo từng phòng} \\
+	\midrule
+	MaKLT & INT & PK, AI & Mã bản ghi khách lưu trú \\
+	MaDP, PhongID & INT & FK & Phiếu đặt và phòng cụ thể nơi khách lưu trú \\
+	HoTen, GioiTinh, NgaySinh & VARCHAR/ENUM & NOT NULL & Thông tin định danh phục vụ khai báo tạm trú \\
+	CCCD, SDT, QuocTich & VARCHAR & DEFAULT VN & Giấy tờ tùy thân, liên hệ và quốc tịch \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 20. \code{SU\_DUNG\_DICH\_VU}} -- Ghi nhận các dịch vụ phát sinh theo phiếu đặt} \\
+	\midrule
+	MaSD & INT & PK, AI & Mã lượt sử dụng dịch vụ \\
+	MaDP, MaDV & INT & FK & Phiếu đặt và dịch vụ sử dụng \\
+	SoLuong & INT & CHECK ($>0$) & Số lượng tiêu thụ \\
+	DonGia & DECIMAL(12,0) & NOT NULL & Đơn giá chốt tại thời điểm gọi dịch vụ \\
+	ThoiGian & DATETIME & DEFAULT NOW & Thời điểm ghi nhận \\
+	ThanhTien & DECIMAL(14,0) & STORED GEN & Tự động tính: \code{SoLuong * DonGia} \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 21. \code{HOA\_DON}} -- Hóa đơn thanh toán (hỗ trợ tách/gộp hóa đơn)} \\
+	\midrule
+	MaHD & INT & PK, AI & Mã hóa đơn nội bộ \\
+	MaKS, SoHoaDon & INT, VARCHAR(30) & UK(MaKS,SoHD) & Số hóa đơn tăng tuần tự theo từng cơ sở (\code{HD-HN01-...}) \\
+	MaDP & INT & FK (RESTRICT) & Phiếu đặt phòng liên kết \\
+	MaHDGoc & INT & FK tự tham chiếu & Trỏ về hóa đơn cha khi tách hoặc hóa đơn gộp khi gộp \\
+	MaNV, NgayLap & INT, DATETIME & DEFAULT NOW & Nhân viên lập hóa đơn và thời điểm phát hành \\
+	SoDem & INT & CHECK ($\ge 1$) & Tổng số đêm tính tiền \\
+	TienPhong, TienDichVu & DECIMAL(14,0) & DEFAULT 0 & Tổng tiền phòng và tổng tiền dịch vụ \\
+	PhuThuNhanSom/TraMuon & DECIMAL(14,0) & DEFAULT 0 & Phụ thu phát sinh theo chính sách cơ sở \\
+	GiamGia & DECIMAL(14,0) & CHECK ($\le$ tổng) & Tổng giảm giá (khuyến mãi + giảm lễ tân) \\
+	PhiDichVu, ThueVAT & DECIMAL(14,0) & DEFAULT 0 & Tiền phí dịch vụ và tiền thuế VAT \\
+	TongTien & DECIMAL(14,0) & STORED GEN & \code{TienPhong + TienDichVu + PhuThu - GiamGia + PhiDV + VAT} \\
+	PhuongThucTT & ENUM & DEFAULT TienMat & \code{TienMat}, \code{ChuyenKhoan}, \code{TheTinDung}, \code{ViDienTu} \\
+	TrangThai & ENUM & DEFAULT HoatDong & \code{HoatDong}, \code{DaTach}, \code{DaGop}, \code{DaHuy} \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 22. \code{THANH\_TOAN}} -- Sổ cái giao dịch tài chính bất biến} \\
+	\midrule
+	MaTT & BIGINT & PK, AI & Mã bút toán giao dịch \\
+	MaKS, MaDP, MaHD & INT & FK & Liên kết cơ sở, phiếu đặt và hóa đơn (NULL nếu là cọc) \\
+	Loai & ENUM & NOT NULL & \code{DatCoc}, \code{ThanhToan}, \code{HoanTien} \\
+	SoTien & DECIMAL(14,0) & CHECK ($>0$) & Số tiền giao dịch (luôn dương; chiều thu/chi xét theo \code{Loai}) \\
+	PhuongThuc & ENUM & NOT NULL & Phương thức thanh toán thực tế \\
+	MaThamChieu & VARCHAR(100) & NULL & Mã giao dịch ngân hàng / biên lai POS \\
+	MaNV, ThoiGian & INT, DATETIME & DEFAULT NOW & Thu ngân thực hiện và dấu thời gian bất biến \\
+\end{longtable}
+
+\subsection{Nhóm 4: Vận hành Buồng phòng, Bảo trì và Kiểm toán}
+
+\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+	\caption{Đặc tả các bảng thuộc Nhóm 4 (bảng 23 đến bảng 26).}
+	\label{tab:c2-group4}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc} & \textbf{Ý nghĩa nghiệp vụ} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+
+	\multicolumn{4}{l}{\textbf{Bảng 23. \code{CONG\_VIEC\_BUONG\_PHONG}} -- Quy trình dọn phòng tự động} \\
+	\midrule
+	MaCV & INT & PK, AI & Mã phiếu công việc buồng phòng \\
+	MaKS, PhongID, MaDP & INT & FK & Cơ sở, phòng cần dọn và phiếu đặt vừa trả (nếu có) \\
+	LoaiViec & ENUM & DEFAULT DonTraPhong & \code{DonTraPhong}, \code{DonHangNgay}, \code{SauBaoTri}, \code{YeuCauKhach} \\
+	TrangThai & ENUM & DEFAULT ChoDon & \code{ChoDon} $\rightarrow$ \code{DangDon} $\rightarrow$ \code{HoanThanh} \\
+	MaNVGiao, MaNVThucHien & INT & FK (NULL) & Nhân viên giao việc và nhân viên buồng phòng thực hiện \\
+	ThoiGianTao/BatDau/HT & DATETIME & NULL & Theo dõi SLA thời gian dọn phòng thực tế \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 24. \code{LICH\_BAO\_TRI}} -- Lịch bảo trì kỹ thuật phòng theo khoảng ngày} \\
+	\midrule
+	MaBT & INT & PK, AI & Mã lịch bảo trì \\
+	MaKS, PhongID & INT & FK (CASCADE) & Cơ sở và phòng cần bảo trì \\
+	TuNgay, DenNgay & DATE & CHECK ($\ge$) & Khoảng ngày phòng tạm ngừng khai thác \\
+	LyDo & VARCHAR(255) & NOT NULL & Nguyên nhân kỹ thuật (bảo trì điều hòa, sơn sửa...) \\
+	TrangThai & ENUM & DEFAULT DaLenLich & \code{DaLenLich}, \code{DangThucHien}, \code{HoanThanh}, \code{DaHuy} \\
+	MaNV, ThoiGianTao & INT, DATETIME & DEFAULT NOW & Người tạo lịch và thời điểm lập \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 25. \code{NHAT\_KY\_HE\_THONG}} -- Nhật ký kiểm toán (Audit Log)} \\
+	\midrule
+	MaNK & BIGINT & PK, AI & Mã bản ghi nhật ký \\
+	MaKS & INT & FK (NULL) & Gắn ngữ cảnh cơ sở (phục vụ lọc kiểm toán theo cơ sở) \\
+	BangDuLieu, HanhDong & VARCHAR(50/20) & NOT NULL & Tên bảng tác động và loại thao tác (\code{INSERT}, \code{UPDATE}, \code{VIEW\_CCCD}...) \\
+	KhoaChinh, NoiDung & VARCHAR(50/500) & NULL & Khóa bản ghi bị tác động và chi tiết thay đổi \\
+	NguoiThucHien & VARCHAR(100) & NULL & Lấy từ \code{COALESCE(@app\_user, CURRENT\_USER())} \\
+	ThoiGian & DATETIME & DEFAULT NOW & Dấu thời gian ghi nhận kiểm toán \\
+	\midrule
+
+	\multicolumn{4}{l}{\textbf{Bảng 26. \code{LICH\_SU\_GIA}} -- Lịch sử biến động giá phòng} \\
+	\midrule
+	MaLS & INT & PK, AI & Mã lịch sử điều chỉnh giá \\
+	MaKS, MaLoai & INT, VARCHAR(10) & FK & Cơ sở (\code{NULL} nếu sửa giá tham chiếu toàn chuỗi) và hạng phòng \\
+	GiaCu, GiaMoi & DECIMAL(12,0) & NOT NULL & Mức giá trước và sau khi thay đổi \\
+	NguoiSua, ThoiGian & VARCHAR/DT & DEFAULT NOW & Người thực hiện và thời điểm sửa giá \\
+\end{longtable}
+
+%----------------------------------------------------------------------------------------
+\section{Chứng minh chuẩn hóa lược đồ (1NF, 2NF, 3NF)}
+\label{sec:c2-normalization}
+
+Toàn bộ 26 bảng trong lược đồ \textbf{HotelDB Chain} được thiết kế tuân thủ chặt chẽ các dạng chuẩn lý thuyết của CSDL quan hệ~\cite{silberschatz2020db}:
+
+\begin{enumerate}
+	\item \textbf{Đạt Dạng chuẩn 1 (1NF -- Atomic Values):}
+	\begin{itemize}
+		\item Mọi thuộc tính trong 26 bảng đều chứa giá trị nguyên tử, không có thuộc tính đa trị hay nhóm lặp.
+		\item Danh sách nhiều phòng trong một phiếu đặt được tách ra bảng \code{CHI\_TIET\_DAT\_PHONG}; danh sách từng đêm của phòng được tách ra \code{PHONG\_DEM}; danh sách khách ở cùng được tách ra \code{KHACH\_LUU\_TRU}; danh sách cơ sở một nhân viên công tác được tách ra \code{NHAN\_VIEN\_KHACH\_SAN}.
+	\end{itemize}
+	\item \textbf{Đạt Dạng chuẩn 2 (2NF -- No Partial Dependencies):}
+	\begin{itemize}
+		\item Các bảng có khóa chính đơn (18/26 bảng) mặc nhiên không tồn tại phụ thuộc hàm bộ phận.
+		\item Đối với 8 bảng có khóa chính ghép, mọi thuộc tính không khóa đều phụ thuộc hàm đầy đủ vào toàn bộ khóa chính:
+		\begin{itemize}
+			\item \code{KHACH\_SAN\_LOAI\_PHONG(MaKS, MaLoai $\rightarrow$ GiaCoBan, TrangThai)}: giá cơ bản phụ thuộc vào cả cơ sở lẫn hạng phòng.
+			\item \code{NHAN\_VIEN\_KHACH\_SAN(MaNV, MaKS $\rightarrow$ VaiTro)}: cùng một nhân viên có thể giữ vai trò khác nhau tại các cơ sở khác nhau.
+			\item \code{PHONG\_DEM(PhongID, Ngay $\rightarrow$ MaDP, DonGia)}: phiếu đặt và giá chốt phụ thuộc vào đúng cặp phòng vật lý và ngày lưu trú.
+			\item \code{GIA\_CUOI\_TUAN(MaKS, MaLoai, ThuTrongTuan $\rightarrow$ HeSo)}: hệ số cuối tuần phụ thuộc đầy đủ vào cả 3 thành phần khóa.
+		\end{itemize}
+	\end{itemize}
+	\item \textbf{Đạt Dạng chuẩn 3 (3NF -- No Transitive Dependencies):}
+	\begin{itemize}
+		\item Không có thuộc tính không khóa nào phụ thuộc bắc cầu vào khóa chính thông qua một thuộc tính không khóa khác.
+		\item Xét trường hợp điển hình: trong \code{CHI\_TIET\_DAT\_PHONG} và \code{SU\_DUNG\_DICH\_VU} đều lưu cột \code{DonGia} dù \code{KHACH\_SAN\_LOAI\_PHONG} và \code{KHACH\_SAN\_DICH\_VU} cũng có đơn giá. Đây \textbf{không phải} là vi phạm 3NF mà là \textit{chụp ảnh giá lịch sử (historical price snapshot)}: \code{DonGia} trong \code{PHONG\_DEM} và \code{SU\_DUNG\_DICH\_VU} phụ thuộc vào \textit{thời điểm tạo phiếu đặt/gọi dịch vụ}, không phụ thuộc hàm vào giá hiện hành trong bảng danh mục. Nhờ đó, khi quản lý tăng giá phòng, các phiếu đặt cũ vẫn giữ nguyên giá đã chốt.
+		\item Tương tự, các cột \code{ThanhTien} trong \code{SU\_DUNG\_DICH\_VU} và \code{TongTien} trong \code{HOA\_DON} được khai báo dưới dạng \code{STORED GENERATED} do HQTCSDL tự động duy trì, loại bỏ hoàn toàn bất thường cập nhật (update anomaly).
+	\end{itemize}
+\end{enumerate}
+
+%----------------------------------------------------------------------------------------
+\section{Chiến lược đánh chỉ mục và Tối ưu truy vấn}
+\label{sec:c2-indexes}
+
+Ngoài các chỉ mục tự động tạo cho khóa chính (Clustered Index trong InnoDB) và khóa duy nhất (\code{UNIQUE}), hệ thống bổ sung có chủ đích \textbf{16 chỉ mục composite và single-column} trong \code{01\_schema.sql} nhằm tối ưu các mẫu truy vấn cốt lõi theo nguyên tắc tiền tố trái nhất (Leftmost Prefix Rule) của cấu trúc cây B+Tree (Bảng~\ref{tab:c2-indexes}).
+
+\begin{longtable}{>{\ttfamily\scriptsize\raggedright\arraybackslash}p{3.0cm} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{5.2cm} >{\scriptsize\raggedright\arraybackslash}p{6.4cm}}
+	\caption{Danh mục 16 chỉ mục bổ sung và truy vấn mục tiêu được tối ưu.}
+	\label{tab:c2-indexes}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Tên chỉ mục} & \textbf{Bảng (Cột)} & \textbf{Truy vấn mục tiêu \& Lợi ích hiệu năng} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Tên chỉ mục} & \textbf{Bảng (Cột)} & \textbf{Truy vấn mục tiêu \& Lợi ích hiệu năng} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	idx\_kh\_hoten & KHACH\_HANG(HoTen) & Tìm kiếm nhanh khách hàng theo tiền tố họ tên tại quầy lễ tân. \\
+	idx\_kh\_sdt & KHACH\_HANG(SDT) & Tra cứu khách hàng theo số điện thoại khi tạo đặt phòng hoặc đặt online. \\
+	idx\_p\_ks\_tt & PHONG(MaKS, TrangThai) & Lọc sơ đồ phòng đang trống/đang ở/cần dọn của cơ sở hiện tại. \\
+	idx\_dp\_ks\_ngay & DAT\_PHONG(MaKS, NgayNhan, NgayTra) & Vẽ lịch phòng (Room Calendar) và thống kê đặt phòng theo khoảng ngày. \\
+	idx\_dp\_ks\_tt & DAT\_PHONG(MaKS, TrangThai) & Lọc danh sách phiếu \code{DaDat}, \code{DaNhan}, \code{ChoCoc} trên Dashboard cơ sở. \\
+	idx\_dp\_giuphong & DAT\_PHONG(TrangThai, GiuPhongDen) & Tối ưu Event \code{ev\_nha\_phong\_giu\_het\_han} chạy mỗi 1 phút (Index Range Scan). \\
+	idx\_pd\_madp & PHONG\_DEM(MaDP) & Tính tổng tiền phòng \code{fn\_tien\_phong} và xóa nhanh các đêm khi hủy/đổi ngày. \\
+	idx\_pd\_ngay & PHONG\_DEM(Ngay) & Thống kê công suất phòng toàn chuỗi theo ngày trong \code{sp\_bao\_cao\_kpi\_chuoi}. \\
+	idx\_ct\_phong & CHI\_TIET\_DAT\_PHONG(PhongID) & Truy ngược lịch sử đặt phòng của một phòng vật lý cụ thể. \\
+	idx\_hd\_ks\_ngaylap & HOA\_DON(MaKS, NgayLap) & Báo cáo doanh thu theo tháng và danh sách hóa đơn của cơ sở. \\
+	idx\_tt\_dp & THANH\_TOAN(MaDP, Loai) & Tối ưu hàm \code{fn\_tong\_da\_thu} tính tổng \code{DatCoc + ThanhToan - HoanTien}. \\
+	idx\_tt\_ks\_tg & THANH\_TOAN(MaKS, ThoiGian) & Đối soát dòng tiền thu/chi theo ca làm việc và theo ngày của kế toán. \\
+	idx\_cv\_ks\_tt & CONG\_VIEC\_BUONG\_PHONG(MaKS, TrangThai) & Hiển thị hàng đợi phòng cần dọn cho nhân viên buồng phòng cơ sở. \\
+	idx\_bt\_phong\_ngay & LICH\_BAO\_TRI(PhongID, TuNgay, DenNgay) & Kiểm tra nhanh xung đột lịch bảo trì trong hàm \code{fn\_phong\_trong}. \\
+	idx\_nk\_ks\_tg & NHAT\_KY\_HE\_THONG(MaKS, ThoiGian) & Phân trang nhật ký kiểm toán mới nhất theo từng cơ sở. \\
+	idx\_gtm\_lookup & GIA\_THEO\_MUA(MaKS, MaLoai, TuNgay, DenNgay, DoUuTien) & Tăng tốc tối đa hàm \code{fn\_gia\_dem} gọi lặp lại cho từng đêm lưu trú. \\
+\end{longtable}
+
+Nhờ cặp chỉ mục \code{PRIMARY KEY(PhongID, Ngay)} kết hợp \code{idx\_bt\_phong\_ngay} và \code{idx\_gtm\_lookup}, thao tác kiểm tra phòng trống và tính báo giá động cho hàng chục phòng trên cổng đặt phòng trực tuyến đều đạt kế hoạch thực thi \code{type=ref} hoặc \code{type=range} khi kiểm chứng bằng \code{EXPLAIN} (được tự động kiểm tra trong tập tin \code{database/07\_admin\_checks.sql}).
+

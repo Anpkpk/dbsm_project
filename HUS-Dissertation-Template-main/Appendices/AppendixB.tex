@@ -1,0 +1,83 @@
+%----------------------------------------------------------------------------------------
+%	PHỤ LỤC B: HƯỚNG DẪN CÀI ĐẶT, CHẠY THỰC NGHIỆM VÀ CẤU TRÚC MÃ NGUỒN
+%----------------------------------------------------------------------------------------
+
+\chapter{Hướng dẫn Cài đặt, Chạy thực nghiệm và Cấu trúc Mã nguồn}
+\label{AppendixB}
+
+\section{Cấu trúc thư mục dự án \code{dbsm\_project}}
+
+Mã nguồn hệ thống được tổ chức khoa học theo từng tầng chức năng như sau:
+
+\begin{lstlisting}[style=plaintext, caption={Cây thư mục chính của dự án HotelDB Chain.}, label={lst:appb-tree}]
+dbsm_project/
+|-- database/
+|   |-- 00_setup_user.sql             # Khoi tao DB hotel_db & user hotel_app
+|   |-- 01_schema.sql                 # 26 bang InnoDB + 16 chi muc composite
+|   |-- 02_functions_procedures.sql   # 12 Stored Functions + 19 Stored Procedures
+|   |-- 03_triggers.sql               # 14 Triggers nghiep vu & kiem toan
+|   |-- 04_views_events.sql           # 10 Views + 2 Scheduled Events
+|   |-- 05_seed.sql                   # Du lieu mau 3 KS, 54 phong, 30 KH, 51 DP
+|   |-- 06_security.sql               # 4 MariaDB Roles + 4 tai khoan minh hoa
+|   |-- 07_admin_checks.sql           # Kiem tra EXPLAIN, Event Scheduler, audit
+|   |-- generate_seed.py              # Script Python sinh du lieu mau nhat quan
+|   `-- migrate_001_multi_hotel.sql   # Kich ban chuyen doi & doi chieu du lieu
+|-- web/
+|   |-- includes/                     # config.php, db.php, auth.php, helpers.php
+|   |-- online/                       # Cong dat phong truc tuyen (index, book, lookup)
+|   |-- index.php, rooms.php, room_calendar.php, bookings.php, ... (25+ trang)
+|   `-- assets/style.css
+|-- docker/                           # Dockerfile.php, nginx.conf
+|-- scripts/                          # demo_up.sh, watch_sql_log.sh
+|-- tests/run_tests.py                # 10 kich ban kiem thu tu dong da luong
+|-- docker-compose.yml                # Dong goi Nginx + PHP-FPM + MariaDB
+|-- install.sh, backup.sh, restore_test.sh
+`-- .env.example
+\end{lstlisting}
+
+\section{Hướng dẫn cài đặt và khởi chạy nhanh}
+
+\subsection{Cách 1: Khởi chạy một lệnh bằng Docker Compose (Khuyến nghị)}
+
+\begin{lstlisting}[style=console, caption={Lệnh khởi chạy toàn bộ hệ thống bằng Docker Compose.}]
+cp .env.example .env
+docker compose up -d --build
+# Tru cap giao dien quan tri: http://localhost:8080
+# Tru cap cong dat phong online: http://localhost:8080/online/
+\end{lstlisting}
+
+\subsection{Cách 2: Cài đặt trực tiếp trên Linux (MariaDB + PHP 8)}
+
+\begin{lstlisting}[style=console, caption={Lệnh cài đặt trực tiếp trên máy Linux và chạy kiểm thử tự động.}]
+# 1. Khoi dong MariaDB va tao user ung dung
+sudo systemctl enable --now mariadb
+sudo mariadb < database/00_setup_user.sql
+
+# 2. Nap toan bo 6 file SQL (schema, routines, triggers, views, seed, roles)
+./install.sh
+
+# 3. Khoi dong ung dung Web va chay bo 10 kich ban kiem thu tu dong
+php -S 127.0.0.1:8080 -t web &
+python3 tests/run_tests.py
+\end{lstlisting}
+
+\section{Danh sách tài khoản đăng nhập mẫu}
+
+\begin{table}[H]
+	\centering
+	\caption{Tài khoản đăng nhập minh họa cho 5 vai trò trong bộ dữ liệu mẫu.}
+	\label{tab:appb-accounts}
+	\small
+	\begin{tabularx}{\textwidth}{l l l X}
+		\toprule
+		\rowcolor{tblhead}
+		\textbf{Tên đăng nhập} & \textbf{Mật khẩu} & \textbf{Vai trò} & \textbf{Phạm vi cơ sở được phân quyền} \\
+		\midrule
+		\code{admin} & \code{123456} & Quản trị chuỗi & Toàn chuỗi (\code{HN01}, \code{DN01}, \code{SG01}) \\
+		\code{ql\_hn} & \code{123456} & Quản lý cơ sở & Khách sạn Hà Nội (\code{HN01}) \\
+		\code{letan\_hn} & \code{123456} & Lễ tân & Khách sạn Hà Nội (\code{HN01}) \\
+		\code{ketoan\_hn} & \code{123456} & Kế toán & Khách sạn Hà Nội (\code{HN01}) \\
+		\code{bp\_hn} & \code{123456} & Buồng phòng & Khách sạn Hà Nội (\code{HN01}) \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
