@@ -82,7 +82,5 @@ GRANT role_letan      TO 'letan_hotel'@'localhost';
 GRANT role_ketoan     TO 'ketoan_hotel'@'localhost';
 GRANT role_buongphong TO 'buongphong_hotel'@'localhost';
 
-SET DEFAULT ROLE role_quanly     FOR 'ql_hotel'@'localhost';
-SET DEFAULT ROLE role_letan      FOR 'letan_hotel'@'localhost';
-SET DEFAULT ROLE role_ketoan     FOR 'ketoan_hotel'@'localhost';
-SET DEFAULT ROLE role_buongphong FOR 'buongphong_hotel'@'localhost';
+-- Lưu ý: MariaDB yêu cầu quyền trên database `mysql` nếu chạy `SET DEFAULT ROLE ... FOR <user khác>`.
+-- Khi cài qua install.sh (bằng hotel_app), mỗi user sẽ tự chạy `SET DEFAULT ROLE <role>;` cho chính mình.

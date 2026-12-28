@@ -21,6 +21,12 @@ for f in 01_schema.sql 02_functions_procedures.sql 03_triggers.sql 04_views_even
     "${MYSQL[@]}" < "$f"
 done
 
+echo ">> Đặt DEFAULT ROLE cho từng tài khoản CSDL minh họa..."
+mariadb -h "$DB_HOST" -P "$DB_PORT" -u ql_hotel         -p'QuanLy@123'     -e "SET DEFAULT ROLE role_quanly;"
+mariadb -h "$DB_HOST" -P "$DB_PORT" -u letan_hotel      -p'LeTan@123'      -e "SET DEFAULT ROLE role_letan;"
+mariadb -h "$DB_HOST" -P "$DB_PORT" -u ketoan_hotel     -p'KeToan@123'     -e "SET DEFAULT ROLE role_ketoan;"
+mariadb -h "$DB_HOST" -P "$DB_PORT" -u buongphong_hotel -p'BuongPhong@123' -e "SET DEFAULT ROLE role_buongphong;"
+
 echo ">> Hoàn tất. Thống kê:"
 "${MYSQL[@]}" hotel_db -e "
 SELECT (SELECT COUNT(*) FROM KHACH_SAN) AS KhachSan,
