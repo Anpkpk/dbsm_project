@@ -15,17 +15,17 @@ Chương này trình bày kiến trúc triển khai đóng gói bằng Docker Co
 
 Hệ thống cung cấp cấu hình \code{docker-compose.yml}, \code{docker/Dockerfile.php} và \code{docker/nginx.conf} cho phép dựng toàn bộ môi trường chỉ với một lệnh \code{docker compose up -d --build}. Ba dịch vụ chạy trên mạng nội bộ riêng biệt và đọc thông tin cấu hình từ tệp \code{.env} (không lưu cứng mật khẩu trong mã nguồn):
 \begin{itemize}
-	\item \textbf{Container \code{nginx} (Nginx 1.25 Alpine):} Lắng nghe cổng \code{8080}, phục vụ tài nguyên tĩnh và chuyển tiếp các yêu cầu \code{.php} sang \code{php-fpm:9000} qua FastCGI.
-	\item \textbf{Container \code{php} (PHP 8.2 FPM):} Cài đặt mở rộng \code{pdo\_mysql}, \code{mysqli}, gắn mã nguồn \code{web/} và kết nối tới \code{mariadb:3306}.
-	\item \textbf{Container \code{mariadb} (MariaDB 10.11):} Khởi động với các cờ cấu hình \code{--event-scheduler=ON}, \code{--character-set-server=\allowbreak utf8mb4}, \code{--collation-server=\allowbreak utf8mb4\_unicode\_ci}, tự động nạp lần lượt 6 tệp SQL khởi tạo (\code{01\_schema.sql} $\rightarrow$ \code{06\_security.sql}) và gắn volume bền vững \code{mariadb\_data}.
+	\item \textbf{Container \code{nginx} (Nginx 1.25 Alpine):} Lắng nghe cổng \code{8000} (cấu hình qua biến \code{WEB\_PORT}), phục vụ tài nguyên tĩnh và chuyển tiếp các yêu cầu \code{.php} sang \code{php:9000} qua FastCGI.
+	\item \textbf{Container \code{php} (PHP 8.2 FPM Alpine):} Cài đặt mở rộng \code{pdo}, \code{pdo\_mysql}, múi giờ \code{Asia/Ho\_Chi\_Minh}, gắn mã nguồn \code{web/} và kết nối tới \code{db:3306}.
+	\item \textbf{Container \code{db} (MariaDB 10.11):} Khởi động với các cờ cấu hình \code{--event-scheduler=ON}, \code{--character-set-server=\allowbreak utf8mb4}, \code{--collation-server=\allowbreak utf8mb4\_unicode\_ci}, tự động nạp lần lượt các tệp SQL khởi tạo trong \code{database/} và gắn volume bền vững \code{mariadb\_data}.
 \end{itemize}
 
 \subsection{Quy trình Sao lưu và Kiểm thử khôi phục tự động}
 
-Nhằm bảo đảm khả năng phục hồi sau sự cố (Disaster Recovery), nhóm xây dựng hai kịch bản vận hành chuẩn hóa:
+Nhằm bảo đảm khả năng phục hồi sau sự cố (Disaster Recovery), nhóm xây dựng hai kịch bản vận hành chuẩn hóa đặt trong thư mục \code{database/}:
 \begin{itemize}
-	\item \textbf{\code{backup.sh}:} Sử dụng \code{mariadb-dump} với bộ cờ nhất quán cho InnoDB: \code{--single-transaction} (không khóa bảng khi sao lưu trực tuyến), \code{--routines}, \code{--triggers}, \code{--events}, nén \code{gzip} theo dấu thời gian và tự động xoay vòng giữ lại bản sao lưu trong 14 ngày gần nhất.
-	\item \textbf{\code{restore\_test.sh}:} Lấy bản sao lưu \code{.sql.gz} mới nhất, tạo một CSDL kiểm chứng tạm (\code{hotel\_db\_restore\_test}), giải nén nạp lại toàn bộ cấu trúc -- dữ liệu -- hàm -- thủ tục -- trigger, sau đó đối chiếu số lượng bảng, số dòng bảng cốt lõi và xóa CSDL tạm sau khi xác nhận khớp hoàn toàn.
+	\item \textbf{\code{database/backup.sh}:} Sử dụng \code{mariadb-dump} với bộ cờ nhất quán cho InnoDB: \code{--single-transaction} (không khóa bảng khi sao lưu trực tuyến), \code{--routines}, \code{--triggers}, \code{--events}, nén \code{gzip} theo dấu thời gian và tự động xoay vòng giữ lại các bản sao lưu gần nhất.
+	\item \textbf{\code{database/restore\_test.sh}:} Lấy bản sao lưu \code{.sql.gz} mới nhất, tạo một CSDL kiểm chứng tạm (\code{hotel\_db\_restore\_test}), giải nén nạp lại toàn bộ cấu trúc -- dữ liệu -- hàm -- thủ tục -- trigger, sau đó đối chiếu số lượng bảng, số dòng bảng cốt lõi và xóa CSDL tạm sau khi xác nhận khớp hoàn toàn.
 \end{itemize}
 
 Kiến trúc triển khai Docker Compose kết hợp luồng Sao lưu -- Kiểm thử khôi phục được thể hiện tại Hình~\ref{fig:c5-docker}.
@@ -36,7 +36,7 @@ Kiến trúc triển khai Docker Compose kết hợp luồng Sao lưu -- Kiểm 
 	\begin{tikzpicture}
 		% Người dùng
 		\node[archbox, text width=2.5cm, fill=husLightGray] (cli) at (-9.0, 1.8)
-			{Trình duyệt\\(\code{:8080})};
+			{Trình duyệt\\(\code{:8000})};
 
 		% Tiêu đề Docker đặt bên trong khung trên cùng
 		\node[font=\footnotesize\bfseries, text=husNavy] (dhdr) at (1.1, 3.2)
@@ -89,16 +89,15 @@ Tập tin \code{database/05\_seed.sql} (được sinh nhất quán bằng \code{
 	\small
 	\begin{tabularx}{\textwidth}{>{\bfseries}l c X}
 		\toprule
-		\rowcolor{tblhead}
 		\tabhead{Đối tượng dữ liệu} & \tabhead{Số lượng} & \tabhead{Phân bổ chi tiết trong hệ thống} \\
 		\midrule
 		Khách sạn (\code{KHACH\_SAN}) & 3 & \code{HN01} (Hà Nội, 4*), \code{DN01} (Đà Nẵng, 5*), \code{SG01} (TP.HCM, 4*). \\
-		Hạng phòng (\code{LOAI\_PHONG}) & 4 & \code{STD} (Standard), \code{DLX} (Deluxe), \code{SUI} (Suite), \code{FAM} (Family). \\
-		Phòng vật lý (\code{PHONG}) & 54 & 18 phòng/cơ sở (tầng 1--3), phân bổ đủ 4 trạng thái \code{Trong}, \code{DangO}, \code{DonDep}, \code{BaoTri}. \\
-		Khách hàng (\code{KHACH\_HANG}) & 30 & Hồ sơ dùng chung toàn chuỗi với đủ 3 hạng thành viên (\code{Moi}, \code{ThanThiet}, \code{VIP}). \\
-		Nhân viên (\code{NHAN\_VIEN}) & 10 & Đủ 5 vai trò: 1 Quản trị chuỗi (\code{admin}), 3 Quản lý cơ sở, 3 Lễ tân, 2 Kế toán, 1 Buồng phòng. \\
-		Phiếu đặt phòng (\code{DAT\_PHONG}) & 51 & Trải đều 3 cơ sở và đủ 6 trạng thái (\code{ChoCoc}, \code{DaDat}, \code{DaNhan}, \code{DaTra}, \code{DaHuy}, \code{NoShow}). \\
-		Giá mùa, Cuối tuần, Ngày lễ & Đầy đủ & 6 khung giá mùa cao điểm, hệ số Thứ 6--Thứ 7--CN, 7 ngày lễ quốc gia và 4 mã khuyến mãi. \\
+		Hạng phòng (\code{LOAI\_PHONG}) & 5 & \code{STD} (Standard), \code{SUP} (Superior), \code{DLX} (Deluxe), \code{FAM} (Family), \code{SUI} (Suite). \\
+		Phòng vật lý (\code{PHONG}) & 54 & 18 phòng/cơ sở (3 tầng $\times$ 6 phòng), phân bổ đủ các trạng thái \code{Trong}, \code{DangO}, \code{DonDep}, \code{BaoTri}. \\
+		Khách hàng (\code{KHACH\_HANG}) & 30 & Gọn 10 khách/cơ sở (8 khách Việt Nam và 2 khách quốc tế mỗi cơ sở), đủ 3 hạng \code{Moi}, \code{ThanThiet}, \code{VIP}. \\
+		Nhân viên (\code{NHAN\_VIEN}) & 10 & 1 Quản trị chuỗi (\code{admin}), 3 Quản lý cơ sở (\code{ql\_hn}, \code{ql\_dn}, \code{ql\_sg}), 3 Lễ tân, 1 Kế toán, 2 Buồng phòng. \\
+		Phiếu đặt / Đêm phòng & 51 / 84 & Sinh trong 90 ngày gần nhất và 14 ngày tới; kèm 35 hóa đơn (\code{HOA\_DON}) và 60 bút toán (\code{THANH\_TOAN}). \\
+		Giá động \& Khuyến mãi & Đầy đủ & 4 khung giá mùa, hệ số cuối tuần Thứ 6 (1.15) \& Thứ 7 (1.20), 6 ngày lễ quốc gia và 3 mã KM (\code{WELCOME10}, \code{DANANG200K}, \code{VIP15}). \\
 		\bottomrule
 	\end{tabularx}
 \end{table}
@@ -113,12 +112,10 @@ Tập tin \code{database/05\_seed.sql} (được sinh nhất quán bằng \code{
 	\caption{Kết quả thực thi 10 kịch bản kiểm thử tự động trên hệ thống HotelDB Chain.}
 	\label{tab:c5-tests}\\
 	\toprule
-	\rowcolor{tblhead}
 	\textbf{STT} & \textbf{Kịch bản kiểm thử} & \textbf{Phương pháp thực thi \& Điều kiện xác nhận} & \textbf{Kết quả} \\
 	\midrule
 	\endfirsthead
 	\toprule
-	\rowcolor{tblhead}
 	\textbf{STT} & \textbf{Kịch bản kiểm thử} & \textbf{Phương pháp thực thi \& Điều kiện xác nhận} & \textbf{Kết quả} \\
 	\midrule
 	\endhead
@@ -151,7 +148,7 @@ Tập tin \code{database/05\_seed.sql} (được sinh nhất quán bằng \code{
 
 Bên cạnh bộ kiểm thử tự động, nhóm xây dựng hai tiện ích hỗ trợ trình diễn trực quan trong buổi bảo vệ đồ án:
 \begin{itemize}
-	\item \textbf{\code{scripts/demo\_up.sh}:} Tự động khởi động MariaDB, nạp lại sạch dữ liệu chuẩn từ \code{01\_schema.sql} đến \code{06\_security.sql}, bật PHP built-in server tại \code{http://127.0.0.1:8080} và hiển thị bảng tài khoản đăng nhập mẫu.
-	\item \textbf{\code{scripts/watch\_sql\_log.sh}:} Bật \code{general\_log} của MariaDB và lọc hiển thị theo thời gian thực toàn bộ câu lệnh \code{CALL sp\_*}, \code{SELECT v\_*}, \code{INSERT/UPDATE} đang chạy dưới tầng CSDL khi thao tác trên giao diện Web, giúp hội đồng đánh giá quan sát trực tiếp sự tương tác giữa PHP PDO và MariaDB.
+	\item \textbf{\code{scripts/demo\_up.sh}:} Tự động khởi động PHP built-in server trên cổng \code{8000} (\code{0.0.0.0:8000}) và mở \textbf{Cloudflare Quick Tunnel} tạo đường dẫn HTTPS công khai (\code{https://*.trycloudflare.com}) để giảng viên truy cập trực tiếp từ máy cá nhân.
+	\item \textbf{\code{scripts/watch\_sql\_log.sh}:} Bật \code{general\_log} của MariaDB và lọc hiển thị theo thời gian thực toàn bộ câu lệnh \code{CALL sp\_*}, \code{INSERT}, \code{UPDATE}, \code{DELETE}, \code{COMMIT} (tùy chọn \code{--writes} chỉ hiện lệnh ghi dữ liệu, tùy chọn \code{--audit} theo dõi trực tiếp bảng \code{NHAT\_KY\_HE\_THONG} và \code{DAT\_PHONG} mỗi 1 giây) và tự động tắt \code{general\_log} khi dừng.
 \end{itemize}
 

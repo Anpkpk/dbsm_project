@@ -5,7 +5,7 @@
 \chapter{Xây dựng Ứng dụng Web, Phân quyền và Bảo mật}
 \label{Chapter4}
 
-Để kiểm chứng và khai thác trọn vẹn sức mạnh của tầng Cơ sở dữ liệu MariaDB, nhóm xây dựng ứng dụng Web hoàn chỉnh bằng \textbf{PHP 8 thuần + PDO} gồm hơn 25 trang quản trị nội bộ và 3 trang Cổng đặt phòng trực tuyến. Chương này trình bày kiến trúc tầng ứng dụng, cơ chế ngữ cảnh đa khách sạn, hệ thống phân quyền 2 lớp (Web RBAC \& MariaDB Roles), phòng thủ bảo mật nhiều lớp, luồng đặt phòng online 15 phút và hệ thống báo cáo KPI chuẩn ngành khách sạn.
+Để kiểm chứng và khai thác trọn vẹn sức mạnh của tầng Cơ sở dữ liệu MariaDB, nhóm xây dựng ứng dụng Web hoàn chỉnh bằng \textbf{PHP 8 thuần + PDO} gồm 38 tệp PHP (29 trang quản trị nội bộ, 3 trang Cổng đặt phòng trực tuyến và 6 tệp lõi dùng chung). Chương này trình bày kiến trúc tầng ứng dụng, cơ chế ngữ cảnh đa khách sạn, hệ thống phân quyền 2 lớp (Web RBAC \& MariaDB Roles), phòng thủ bảo mật nhiều lớp, luồng đặt phòng online 15 phút và hệ thống báo cáo KPI chuẩn ngành khách sạn.
 
 %----------------------------------------------------------------------------------------
 \section{Kiến trúc tầng ứng dụng PHP 8 PDO và Ngữ cảnh đa cơ sở}
@@ -13,18 +13,18 @@
 
 Tầng ứng dụng đặt trong thư mục \code{web/} được tổ chức gọn nhẹ, không phụ thuộc framework nặng nhằm giữ tính minh bạch khi gọi trực tiếp các Stored Procedure, Function và View:
 \begin{itemize}
-	\item \code{web/includes/config.php}: Nạp cấu hình kết nối CSDL từ biến môi trường (\code{.env}), định nghĩa hằng số bảo mật (\code{SESSION\_TIMEOUT\_SEC = 1800}, \code{MAX\_LOGIN\_FAILS = 5}, \code{LOCKOUT\_MINUTES = 15}).
+	\item \code{web/includes/config.php}: Nạp cấu hình kết nối CSDL từ biến môi trường (\code{.env}), định nghĩa hằng số bảo mật (\code{SESSION\_TIMEOUT\_SEC = 1800}, \code{MAX\_LOGIN\_FAILS = 5}, \code{LOGIN\_LOCK\_MIN = 15}).
 	\item \code{web/includes/db.php}: Khởi tạo singleton kết nối \code{PDO} với \code{PDO::ATTR\_EMULATE\_PREPARES => false} (bắt buộc sử dụng native Prepared Statements của MariaDB chống SQL Injection tuyệt đối) và tự động thiết lập biến phiên CSDL \code{SET @app\_user = ?, @app\_ks = ?} ngay sau khi kết nối để mọi Trigger audit ghi chính xác nhân viên và cơ sở thực hiện.
-	\item \code{web/includes/auth.php}: Quản lý phiên đăng nhập an toàn (cookie \code{HttpOnly}, \code{SameSite=Lax}, \code{Secure} khi chạy HTTPS), bảo vệ CSRF, kiểm tra vai trò (\code{require\_role()}), quản lý cơ sở đang chọn (\code{active\_hotel\_id()}) và kiểm tra quyền sở hữu bản ghi (\code{require\_record\_hotel\_access()}).
+	\item \code{web/includes/auth.php}: Quản lý phiên đăng nhập an toàn (cookie \code{HttpOnly}, \code{SameSite=Lax}, \code{Secure} khi chạy HTTPS/reverse proxy), bảo vệ CSRF (\code{\_csrf\_token}), kiểm tra vai trò (\code{require\_roles()}), quản lý cơ sở đang chọn (\code{active\_hotel\_id()}) và kiểm tra quyền sở hữu bản ghi (\code{require\_record\_hotel\_access()}).
 	\item \code{web/includes/helpers.php}: Cung cấp các hàm thoát ký tự chống XSS (\code{e()}), định dạng tiền tệ VNĐ (\code{vnd()}), che giấu số CCCD (\code{mask\_cccd()}), hiển thị badge trạng thái và thông báo flash.
 \end{itemize}
 
 \subsection{Cơ chế chuyển đổi ngữ cảnh đa khách sạn (\code{active\_hotel\_id})}
 
-Khi nhân viên đăng nhập thành công, hệ thống truy vấn bảng \code{NHAN\_VIEN\_KHACH\_SAN} để nạp danh sách các cơ sở và vai trò tương ứng vào phiên làm việc (\code{\$\_SESSION['hotels']}).
+Khi nhân viên đăng nhập thành công, hệ thống truy vấn bảng \code{NHAN\_VIEN\_KHACH\_SAN} để nạp danh sách các cơ sở và vai trò tương ứng vào phiên làm việc.
 \begin{itemize}
 	\item Với \textbf{Quản trị chuỗi} (\code{LaQuanTriChuoi = 1}): Thanh điều hướng hiển thị bộ chuyển đổi nhanh (\code{switch\_hotel.php}) cho phép chuyển qua lại giữa \code{HN01}, \code{DN01}, \code{SG01} hoặc xem báo cáo hợp nhất toàn chuỗi.
-	\item Với nhân sự chi nhánh (\code{QuanLyKS}, \code{LeTan}, \code{KeToan}, \code{BuongPhong}): Hệ thống cố định \code{active\_hotel\_id()} trong phạm vi các cơ sở được phân công. Mọi truy vấn hiển thị danh sách phòng, phiếu đặt, hóa đơn, khách hàng và buồng phòng đều lọc theo \code{MaKS = active\_hotel\_id()}.
+	\item Với nhân sự chi nhánh (\code{QuanLyKS}, \code{LeTan}, \code{KeToan}, \code{BuongPhong}): Hệ thống cố định \code{active\_hotel\_id()} trong phạm vi các cơ sở được phân công. Mọi danh sách phòng, phiếu đặt, hóa đơn, buồng phòng đều lọc theo \code{MaKS = active\_hotel\_id()}; riêng trang khách hàng (\code{web/customers.php}) mặc định lọc khách đã từng đặt tại cơ sở đang chọn kèm nút chuyển nhanh ``Khách của cơ sở này / Toàn chuỗi''. Ngoài ra, trang đăng nhập (\code{web/login.php}) tự động ẩn gợi ý tài khoản môi trường dev khi truy cập từ máy khác qua mạng LAN hoặc Cloudflare Tunnel.
 \end{itemize}
 
 %----------------------------------------------------------------------------------------
@@ -90,7 +90,6 @@ Bảng~\ref{tab:c4-rbac-matrix} tổng hợp chi tiết quyền truy cập của
 	\scriptsize
 	\begin{tabularx}{\textwidth}{X c c c c c}
 		\toprule
-		\rowcolor{tblhead}
 		\textbf{Nhóm chức năng / Trang Web} & \textbf{Quản trị chuỗi} & \textbf{Quản lý KS} & \textbf{Lễ tân} & \textbf{Kế toán} & \textbf{Buồng phòng} \\
 		\midrule
 		Quản lý danh sách cơ sở (\code{hotels.php}) & X & -- & -- & -- & -- \\

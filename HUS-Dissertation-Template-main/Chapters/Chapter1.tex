@@ -118,32 +118,15 @@ Hệ thống phục vụ 6 nhóm tác nhân chính (5 vai trò nhân viên nội
 	\label{fig:c1-usecase}
 \end{figure}
 
-Chi tiết các nhóm yêu cầu chức năng được tổng hợp theo 6 phân hệ chính trong Bảng~\ref{tab:c1-func-req}.
-
-\begin{table}[H]
-	\centering
-	\caption{Đặc tả các nhóm yêu cầu chức năng của hệ thống HotelDB Chain.}
-	\label{tab:c1-func-req}
-	\small
-	\begin{tabularx}{\textwidth}{>{\bfseries}l l X}
-		\toprule
-		\rowcolor{tblhead}
-		\tabhead{Mã} & \tabhead{Phân hệ} & \tabhead{Mô tả chức năng cốt lõi} \\
-		\midrule
-		FR01 & Quản trị chuỗi & Quản lý danh sách khách sạn (\code{KHACH\_SAN}), danh mục hạng phòng chuẩn, danh mục dịch vụ toàn chuỗi và gán nhân sự làm việc tại một hoặc nhiều cơ sở theo vai trò. \\
-		\addlinespace
-		FR02 & Định giá động \& Chính sách & Cấu hình giá cơ bản theo từng cơ sở, giá theo mùa (có độ ưu tiên), hệ số cuối tuần theo thứ, lịch ngày lễ toàn chuỗi, mã khuyến mãi và bảng chính sách thuế/phí/hủy riêng cho mỗi cơ sở. \\
-		\addlinespace
-		FR03 & Đặt phòng \& Lưu trú & Tìm phòng trống đa tiêu chí, tạo phiếu đặt nhiều phòng chống trùng tuyệt đối, giữ phòng online 15 phút, xác nhận đặt cọc, đổi ngày (gia hạn/rút ngắn), đổi phòng có lưu vết, check-in, quản lý khách ở cùng, ghi nhận dịch vụ, check-out và hủy phòng theo chính sách. \\
-		\addlinespace
-		FR04 & Tài chính \& Hóa đơn & Lập hóa đơn tự động khi check-out với đầy đủ thuế VAT, phí dịch vụ, phụ thu nhận sớm/trả muộn, giảm giá; hỗ trợ tách hóa đơn, gộp hóa đơn đoàn và ghi nhận sổ cái thanh toán bất biến (\code{DatCoc}, \code{ThanhToan}, \code{HoanTien}). \\
-		\addlinespace
-		FR05 & Buồng phòng \& Bảo trì & Tự động sinh phiếu dọn phòng khi khách check-out, phân công và cập nhật trạng thái dọn phòng (\code{ChoDon} $\rightarrow$ \code{DangDon} $\rightarrow$ \code{HoanThanh}); lập lịch bảo trì theo khoảng ngày và tự động chặn đặt phòng trùng lịch bảo trì. \\
-		\addlinespace
-		FR06 & Báo cáo KPI \& Kiểm toán & Thống kê doanh thu theo tháng/cơ sở/hạng phòng/dịch vụ, tính toán các chỉ số Occupancy, ADR, RevPAR theo khoảng ngày tùy chọn; lưu vết tự động nhật ký hệ thống và lịch sử thay đổi giá. \\
-		\bottomrule
-	\end{tabularx}
-\end{table}
+Chi tiết các nhóm yêu cầu chức năng được phân chia theo 6 phân hệ chính như sau:
+\begin{itemize}
+	\item \textbf{FR01 -- Quản trị chuỗi:} Quản lý danh sách cơ sở khách sạn (\code{KHACH\_SAN}), danh mục 5 hạng phòng chuẩn (\code{STD}, \code{SUP}, \code{DLX}, \code{FAM}, \code{SUI}), danh mục dịch vụ toàn chuỗi và phân công nhân sự làm việc tại một hoặc nhiều cơ sở theo vai trò.
+	\item \textbf{FR02 -- Định giá động \& Chính sách:} Cấu hình giá cơ bản riêng theo từng cơ sở, giá theo mùa (có độ ưu tiên), hệ số cuối tuần (Thứ 6, Thứ 7), lịch ngày lễ toàn chuỗi, mã khuyến mãi và bảng chính sách thuế/phí/hủy riêng cho mỗi cơ sở.
+	\item \textbf{FR03 -- Đặt phòng \& Lưu trú:} Tìm phòng trống đa tiêu chí, tạo phiếu đặt nhiều phòng chống trùng tuyệt đối, giữ phòng trực tuyến 15 phút, xác nhận đặt cọc, đổi ngày (gia hạn/rút ngắn), đổi phòng có lưu vết, check-in, quản lý khách ở cùng, ghi nhận dịch vụ, check-out và hủy phòng theo chính sách.
+	\item \textbf{FR04 -- Tài chính \& Hóa đơn:} Lập hóa đơn tự động khi check-out với đầy đủ thuế VAT, phí dịch vụ, phụ thu nhận sớm/trả muộn, giảm giá; hỗ trợ tách hóa đơn, gộp hóa đơn đoàn và ghi nhận sổ cái thanh toán bất biến (\code{DatCoc}, \code{ThanhToan}, \code{HoanTien}).
+	\item \textbf{FR05 -- Buồng phòng \& Bảo trì:} Tự động sinh phiếu dọn phòng khi khách check-out, phân công và cập nhật trạng thái dọn phòng (\code{ChoDon} $\rightarrow$ \code{DangDon} $\rightarrow$ \code{HoanThanh}); lập lịch bảo trì theo khoảng ngày và tự động chặn đặt phòng trùng lịch bảo trì.
+	\item \textbf{FR06 -- Báo cáo KPI \& Kiểm toán:} Thống kê doanh thu theo tháng/cơ sở/hạng phòng/dịch vụ, tính toán các chỉ số Occupancy, ADR, RevPAR theo khoảng ngày tùy chọn; lưu vết tự động nhật ký hệ thống và lịch sử thay đổi giá.
+\end{itemize}
 
 %----------------------------------------------------------------------------------------
 \section{Yêu cầu phi chức năng}
@@ -164,30 +147,14 @@ Chi tiết các nhóm yêu cầu chức năng được tổng hợp theo 6 phân
 
 \subsection{Ngăn xếp công nghệ sử dụng}
 
-Để bảo đảm tính thuần khiết về mặt học thuật (tập trung trực tiếp vào SQL chuẩn và các cơ chế của HQTCSDL thay vì bị che khuất bởi ORM), nhóm lựa chọn ngăn xếp công nghệ tối giản, minh bạch và ổn định cao (Bảng~\ref{tab:c1-tech}).
-
-\begin{table}[H]
-	\centering
-	\caption{Ngăn xếp công nghệ của hệ thống HotelDB Chain.}
-	\label{tab:c1-tech}
-	\small
-	\begin{tabularx}{\textwidth}{>{\bfseries}l l X}
-		\toprule
-		\rowcolor{tblhead}
-		\tabhead{Tầng} & \tabhead{Công nghệ} & \tabhead{Vai trò và lý do lựa chọn} \\
-		\midrule
-		Cơ sở dữ liệu & MariaDB 10.11+ (InnoDB) & Hỗ trợ đầy đủ giao dịch ACID, \code{CHECK} constraint thực thi thật, \code{STORED GENERATED} column, CTE đệ quy, Window Function, Event Scheduler và chuẩn Role (\code{SET DEFAULT ROLE})~\cite{mariadb2024docs}. \\
-		\addlinespace
-		Tầng ứng dụng & PHP 8.2 thuần + PDO & Gọi trực tiếp Stored Procedure/Function và truy vấn tham số hóa qua PDO Prepared Statements, không dùng ORM che giấu SQL; dễ dàng kiểm soát biến phiên \code{@app\_user}, \code{@app\_ks}. \\
-		\addlinespace
-		Tầng giao diện & Bootstrap 5 + Chart.js & Xây dựng giao diện quản trị trực quan, phản hồi tốt trên nhiều kích thước màn hình và vẽ biểu đồ cột/đường cho báo cáo KPI chuỗi~\cite{bootstrap2024docs,chartjs2024docs}. \\
-		\addlinespace
-		Kiểm thử \& Dữ liệu & Python 3 & Viết công cụ sinh dữ liệu mẫu nhất quán (\code{generate\_seed.py}) và bộ kiểm thử tự động 10 kịch bản đa luồng (\code{tests/run\_tests.py}). \\
-		\addlinespace
-		Triển khai & Docker Compose + Nginx 1.25 & Tách biệt 3 container độc lập (\code{nginx}, \code{php-fpm}, \code{mariadb}), tự động nạp toàn bộ 7 file SQL khởi tạo và bật \code{event\_scheduler=ON}. \\
-		\bottomrule
-	\end{tabularx}
-\end{table}
+Để bảo đảm tính thuần khiết về mặt học thuật (tập trung trực tiếp vào SQL chuẩn và các cơ chế của HQTCSDL thay vì bị che khuất bởi ORM), nhóm lựa chọn ngăn xếp công nghệ tối giản, minh bạch và ổn định cao gồm:
+\begin{itemize}
+	\item \textbf{Tầng Cơ sở dữ liệu -- MariaDB 10.11+ (InnoDB):} Hỗ trợ đầy đủ giao dịch ACID, ràng buộc \code{CHECK} thực thi thật, cột sinh \code{STORED GENERATED}, CTE đệ quy, Window Function, Event Scheduler và cơ chế Role (\code{SET DEFAULT ROLE})~\cite{mariadb2024docs}.
+	\item \textbf{Tầng Ứng dụng -- PHP 8 thuần + PDO:} Gọi trực tiếp Stored Procedure/Function và truy vấn tham số hóa qua PDO Prepared Statements, không dùng ORM che giấu SQL; dễ dàng kiểm soát biến phiên \code{@app\_user}, \code{@app\_ks}.
+	\item \textbf{Tầng Giao diện -- Bootstrap 5 + Chart.js:} Xây dựng giao diện quản trị trực quan, phản hồi tốt trên nhiều kích thước màn hình và vẽ biểu đồ cho báo cáo KPI chuỗi~\cite{bootstrap2024docs,chartjs2024docs}.
+	\item \textbf{Kiểm thử \& Sinh dữ liệu -- Python 3:} Xây dựng công cụ sinh dữ liệu mẫu nhất quán (\code{database/generate\_seed.py}) và bộ kiểm thử tự động 10 kịch bản đa luồng (\code{tests/run\_tests.py}).
+	\item \textbf{Triển khai \& Trình diễn -- Docker Compose + Nginx 1.25 + Cloudflare Tunnel:} Tách biệt 3 container độc lập (\code{nginx}, \code{php}, \code{db}) mở cổng \code{8000}, tự động nạp bộ tệp SQL khởi tạo với \code{--event-scheduler=ON}, đồng thời hỗ trợ mở liên kết HTTPS trực tiếp qua \code{scripts/demo\_up.sh}.
+\end{itemize}
 
 \subsection{Kiến trúc 3 tầng tổng thể}
 

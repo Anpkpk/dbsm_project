@@ -11,36 +11,12 @@
 \section{Hệ thống 12 Stored Functions}
 \label{sec:c3-functions}
 
-Toàn bộ 12 hàm được định nghĩa trong tệp \code{database/\allowbreak 02\_functions\_procedures.sql}, chia thành 3 nhóm chức năng: định giá \& kiểm tra tồn kho, tính toán tài chính \& công nợ, và phân hạng khách hàng \& sinh mã định danh (Bảng~\ref{tab:c3-functions}).
-
-\begin{longtable}{>{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{6.6cm}}
-	\caption{Danh mục 12 Stored Functions trong hệ thống HotelDB Chain.}
-	\label{tab:c3-functions}\\
-	\toprule
-	\rowcolor{tblhead}
-	\textbf{Tên hàm} & \textbf{Kiểu trả về} & \textbf{Chức năng và công thức xử lý chính} \\
-	\midrule
-	\endfirsthead
-	\toprule
-	\rowcolor{tblhead}
-	\textbf{Tên hàm} & \textbf{Kiểu trả về} & \textbf{Chức năng và công thức xử lý chính} \\
-	\midrule
-	\endhead
-	\bottomrule
-	\endfoot
-	fn\_gia\_dem & DECIMAL(12,0) & Tính giá động của 1 đêm cho \code{(MaKS, MaLoai, Ngay)}: ưu tiên Giá mùa $\rightarrow$ Giá cơ bản, sau đó nhân Hệ số ngày lễ (nếu có) hoặc Hệ số cuối tuần. \\
-	fn\_phong\_trong & TINYINT(1) & Trả về 1 nếu phòng \code{PhongID} không có dòng nào trong \code{PHONG\_DEM} và không trùng \code{LICH\_BAO\_TRI} (đang hiệu lực) trong nửa khoảng $[\text{TuNgay}, \text{DenNgay})$. \\
-	fn\_so\_dem & INT & Tính số đêm lưu trú của phiếu đặt \code{MaDP}: $\max(1, \text{DATEDIFF}(\text{NgayTra}, \text{NgayNhan}))$. \\
-	fn\_tien\_phong & DECIMAL(14,0) & Cộng tổng \code{DonGia} thực tế từng đêm trong bảng \code{PHONG\_DEM} theo \code{MaDP} (bảo toàn giá chốt lịch sử). \\
-	fn\_tien\_dich\_vu & DECIMAL(14,0) & Cộng tổng cột sinh \code{ThanhTien} trong bảng \code{SU\_DUNG\_DICH\_VU} theo \code{MaDP}. \\
-	fn\_tong\_da\_thu & DECIMAL(14,0) & Tính số tiền thực thu ròng từ sổ cái \code{THANH\_TOAN}: $\sum(\text{DatCoc} + \text{ThanhToan}) - \sum(\text{HoanTien})$. \\
-	fn\_cong\_no & DECIMAL(14,0) & Tính công nợ còn lại của phiếu đặt: lấy tổng hóa đơn hoạt động (hoặc ước tính tiền phòng + dịch vụ $-$ giảm KM) trừ \code{fn\_tong\_da\_thu(MaDP)}. \\
-	fn\_tong\_chi\_tieu & DECIMAL(14,0) & Tính tổng chi tiêu tích lũy toàn chuỗi của khách hàng \code{MaKH} trên tất cả hóa đơn trạng thái \code{HoatDong}. \\
-	fn\_hang\_khach\_hang & VARCHAR(20) & Phân hạng khách hàng thân thiết theo tổng chi tiêu: \code{VIP} ($\ge 20$ triệu), \code{ThanThiet} ($\ge 5$ triệu), \code{Moi} ($< 5$ triệu). \\
-	fn\_tinh\_giam\_km & DECIMAL(12,0) & Kiểm tra hiệu lực, cơ sở áp dụng, lượt sử dụng, đơn tối thiểu của mã \code{MaKM} và trả về số tiền giảm (tôn trọng trần \code{GiamToiDa}). \\
-	fn\_sinh\_ma\_phieu & VARCHAR(24) & Sinh mã tra cứu phiếu đặt dạng \code{<MaCode>-YYMMDD-<0000>} (ví dụ \code{HN01-261224-0001}). \\
-	fn\_sinh\_so\_hoa\_don & VARCHAR(30) & Sinh số hóa đơn tuần tự theo từng cơ sở dạng \code{HD-<MaCode>-YYYYMM-<0001>}. \\
-\end{longtable}
+Toàn bộ 12 hàm được định nghĩa trong tệp \code{database/\allowbreak 02\_functions\_procedures.sql}, chia thành 3 nhóm chức năng chính:
+\begin{itemize}
+	\item \textbf{Nhóm định giá \& kiểm tra tồn kho (3 hàm):} \code{fn\_gia\_dem} (\code{DECIMAL(12,0)}) tính giá động từng đêm ưu tiên giá mùa, ngày lễ và cuối tuần; \code{fn\_phong\_trong} (\code{TINYINT(1)}) kiểm tra phòng không trùng \code{PHONG\_DEM} và \code{LICH\_BAO\_TRI} trong nửa khoảng $[\text{TuNgay}, \text{DenNgay})$; \code{fn\_so\_dem} (\code{INT}) trả về số đêm lưu trú tối thiểu 1.
+	\item \textbf{Nhóm tính toán tài chính \& công nợ (5 hàm):} \code{fn\_tien\_phong} cộng \code{DonGia} thực tế từng đêm trong \code{PHONG\_DEM}; \code{fn\_tien\_dich\_vu} cộng \code{ThanhTien} trong \code{SU\_DUNG\_DICH\_VU}; \code{fn\_tong\_da\_thu} tính thực thu ròng $\sum(\text{DatCoc} + \text{ThanhToan}) - \sum(\text{HoanTien})$ từ sổ cái \code{THANH\_TOAN}; \code{fn\_cong\_no} tính số tiền còn phải thu; \code{fn\_tinh\_giam\_km} kiểm tra điều kiện và tính mức giảm giá khuyến mãi tôn trọng trần \code{GiamToiDa}.
+	\item \textbf{Nhóm phân hạng khách hàng \& sinh mã định danh (4 hàm):} \code{fn\_tong\_chi\_tieu} tổng hợp chi tiêu tích lũy toàn chuỗi của khách; \code{fn\_hang\_khach\_hang} phân hạng \code{VIP} ($\ge 20$ triệu), \code{ThanThiet} ($\ge 5$ triệu), \code{Moi} ($< 5$ triệu); \code{fn\_sinh\_ma\_phieu} sinh mã phiếu đặt dạng \code{<MaCode>-YYMMDD-<0000>}; \code{fn\_sinh\_so\_hoa\_don} sinh số hóa đơn tuần tự theo cơ sở dạng \code{HD-<MaCode>-YYYYMM-<0001>}.
+\end{itemize}
 
 \subsection{Thuật toán định giá động theo từng đêm \code{fn\_gia\_dem}}
 
@@ -194,38 +170,12 @@ Phần mã SQL chi tiết xử lý deadlock retry, khóa phòng và chèn bảng
 \section{Hệ thống 14 Triggers và Máy trạng thái vòng đời}
 \label{sec:c3-triggers}
 
-Hệ thống cài đặt \textbf{14 Triggers} trong \code{database/03\_triggers.sql} đóng vai trò ``người gác cổng'' bảo vệ các bất biến dữ liệu (invariants) không thể bị phá vỡ bởi bất kỳ lệnh SQL trực tiếp nào (Bảng~\ref{tab:c3-triggers}).
-
-\begin{longtable}{@{} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{3.6cm} >{\scriptsize\raggedright\arraybackslash}p{3.6cm} >{\scriptsize\raggedright\arraybackslash}p{7.8cm} @{}}
-	\caption{Danh mục 14 Triggers bảo vệ toàn vẹn và tự động ghi kiểm toán.}
-	\label{tab:c3-triggers}\\
-	\toprule
-	\rowcolor{tblhead}
-	\textbf{Tên Trigger} & \textbf{Bảng \& Thời điểm} & \textbf{Quy tắc nghiệp vụ thực thi} \\
-	\midrule
-	\endfirsthead
-	\toprule
-	\rowcolor{tblhead}
-	\textbf{Tên Trigger} & \textbf{Bảng \& Thời điểm} & \textbf{Quy tắc nghiệp vụ thực thi} \\
-	\midrule
-	\endhead
-	\bottomrule
-	\endfoot
-	trg\_ctdp\_before\_insert & CHI\_TIET\_DAT\_PHONG (BI) & Khóa phòng \code{FOR UPDATE}, kiểm tra phòng thuộc đúng \code{MaKS} của phiếu đặt và không trùng lịch đặt/bảo trì. \\
-	trg\_dp\_before\_update & DAT\_PHONG (BU) & Thực thi nghiêm ngặt Máy trạng thái 6 trạng thái (chặn các chuyển đổi vô lý như \code{DaTra} $\rightarrow$ \code{DaHuy}). \\
-	trg\_dp\_after\_insert & DAT\_PHONG (AI) & Tự động ghi vết tạo phiếu đặt mới vào \code{NHAT\_KY\_HE\_THONG} kèm \code{MaKS} và \code{@app\_user}. \\
-	trg\_dp\_after\_update & DAT\_PHONG (AU) & Đồng bộ trạng thái \code{PHONG}: khi \code{DaNhan} $\rightarrow$ \code{DangO}; khi \code{DaTra} $\rightarrow$ \code{DonDep} và tự tạo \code{CONG\_VIEC\_BUONG\_PHONG}; khi \code{DaHuy}/\code{NoShow} $\rightarrow$ xóa \code{PHONG\_DEM} và ghi audit. \\
-	trg\_sddv\_before\_insert & SU\_DUNG\_DICH\_VU (BI) & Chỉ cho phép ghi nhận dịch vụ khi phiếu đặt đang ở trạng thái \code{DaNhan}; tự động điền \code{DonGia} nếu bằng 0. \\
-	trg\_kslp\_after\_update & KHACH\_SAN\_LOAI\_PHONG (AU) & Tự động ghi vết vào \code{LICH\_SU\_GIA} mỗi khi \code{GiaCoBan} của cơ sở thay đổi. \\
-	trg\_lp\_after\_update & LOAI\_PHONG (AU) & Tự động ghi vết vào \code{LICH\_SU\_GIA} (\code{MaKS = NULL}) khi giá tham chiếu toàn chuỗi thay đổi. \\
-	trg\_hd\_before\_delete & HOA\_DON (BD) & Chặn tuyệt đối thao tác \code{DELETE} hóa đơn (bắt buộc giữ nguyên dấu vết kế toán). \\
-	trg\_hd\_before\_update & HOA\_DON (BU) & Chặn sửa các cột tiền tệ sau khi hóa đơn đã lập; chỉ cho phép chuyển \code{TrangThai} (\code{DaTach}, \code{DaGop}, \code{DaHuy}). \\
-	trg\_hd\_after\_insert & HOA\_DON (AI) & Ghi nhật ký phát hành hóa đơn vào \code{NHAT\_KY\_HE\_THONG}. \\
-	trg\_tt\_before\_update & THANH\_TOAN (BU) & \textbf{Sổ cái bất biến:} chặn mọi lệnh \code{UPDATE} trên bảng \code{THANH\_TOAN} (SIGNAL 45000). \\
-	trg\_tt\_before\_delete & THANH\_TOAN (BD) & \textbf{Sổ cái bất biến:} chặn mọi lệnh \code{DELETE} trên bảng \code{THANH\_TOAN} (muốn điều chỉnh phải ghi bút toán \code{HoanTien}). \\
-	trg\_tt\_after\_insert & THANH\_TOAN (AI) & Ghi nhật ký mọi giao dịch thu cọc, thanh toán, hoàn tiền vào \code{NHAT\_KY\_HE\_THONG}. \\
-	trg\_p\_before\_update & PHONG (BU) & Ngăn chuyển trực tiếp phòng đang có khách (\code{DangO}) sang \code{BaoTri} khi chưa hoàn tất trả phòng hoặc đổi phòng. \\
-\end{longtable}
+Hệ thống cài đặt \textbf{14 Triggers} trong \code{database/03\_triggers.sql} đóng vai trò ``người gác cổng'' bảo vệ các bất biến dữ liệu (invariants) không thể bị phá vỡ bởi bất kỳ lệnh SQL trực tiếp nào:
+\begin{itemize}
+	\item \textbf{Nhóm toàn vẹn đặt phòng, phòng \& dịch vụ (6 triggers):} \code{trg\_ctdp\_before\_insert} khóa phòng \code{FOR UPDATE} và kiểm tra cùng \code{MaKS}/không trùng lịch; \code{trg\_dp\_before\_update} cưỡng chế máy trạng thái 6 bước (chỉ cho phép chuyển khởi tạo \code{DaDat} $\rightarrow$ \code{ChoCoc} khi có cờ nội bộ \code{@allow\_init\_chococ = 1} từ \code{sp\_giu\_phong\_truc\_tuyen}); \code{trg\_dp\_after\_update} tự động đồng bộ \code{PHONG}, xóa \code{PHONG\_DEM} khi hủy/No-Show và tạo phiếu dọn phòng khi check-out; \code{trg\_dp\_after\_insert} ghi nhật ký tạo phiếu; \code{trg\_sddv\_before\_insert} chỉ cho gọi dịch vụ khi phiếu đang \code{DaNhan}; \code{trg\_p\_before\_update} ngăn chuyển trực tiếp phòng \code{DangO} sang \code{BaoTri}.
+	\item \textbf{Nhóm bất biến tài chính -- kế toán (6 triggers):} \code{trg\_hd\_before\_delete} và \code{trg\_hd\_before\_update} cấm xóa hóa đơn và cấm sửa các cột tiền tệ sau khi phát hành (chỉ cho chuyển trạng thái \code{DaTach}, \code{DaGop}, \code{DaHuy}); \code{trg\_tt\_before\_update} và \code{trg\_tt\_before\_delete} bảo vệ tính bất biến tuyệt đối của sổ cái \code{THANH\_TOAN} (mọi điều chỉnh phải ghi bút toán \code{HoanTien}); \code{trg\_hd\_after\_insert} và \code{trg\_tt\_after\_insert} tự động ghi vết phát hành hóa đơn và giao dịch thu/chi vào \code{NHAT\_KY\_HE\_THONG}.
+	\item \textbf{Nhóm kiểm toán biến động giá (2 triggers):} \code{trg\_kslp\_after\_update} và \code{trg\_lp\_after\_update} tự động lưu giá cũ/giá mới cùng người sửa vào \code{LICH\_SU\_GIA} mỗi khi đơn giá cơ sở hoặc giá tham chiếu toàn chuỗi thay đổi.
+\end{itemize}
 
 \subsection{Máy trạng thái 6 trạng thái của phiếu đặt phòng}
 
@@ -277,31 +227,11 @@ Trigger \code{trg\_dp\_before\_update} kết hợp \code{trg\_dp\_after\_update}
 
 \subsection{10 Views chuẩn hóa cho tầng báo cáo và phân quyền}
 
-Các View trong \code{database/04\_views\_events.sql} đóng gói các phép \code{JOIN} đa bảng và hàm tính toán, đồng thời là lớp trừu tượng quan trọng để cấp quyền \code{SELECT} chọn lọc cho các vai trò \code{role\_ketoan}, \code{role\_letan} và \code{role\_buongphong} (Bảng~\ref{tab:c3-views}).
-
-\begin{table}[H]
-	\centering
-	\caption{Danh mục 10 Views trong hệ thống HotelDB Chain.}
-	\label{tab:c3-views}
-	\scriptsize
-	\begin{tabularx}{\textwidth}{>{\ttfamily}l X}
-		\toprule
-		\rowcolor{tblhead}
-		\textbf{Tên View} & \textbf{Nội dung tổng hợp và mục đích sử dụng} \\
-		\midrule
-		v\_phong\_chi\_tiet & Ghép \code{PHONG}, \code{KHACH\_SAN}, \code{LOAI\_PHONG}, \code{KHACH\_SAN\_LOAI\_PHONG} kèm giá hôm nay (\code{fn\_gia\_dem}). \\
-		v\_dat\_phong\_tong\_hop & Tổng hợp phiếu đặt kèm tên cơ sở, khách hàng, danh sách số phòng, tiền phòng, tiền dịch vụ, đã thu và công nợ. \\
-		v\_hoa\_don\_chi\_tiet & Chi tiết hóa đơn đầy đủ thành phần thuế, phí, phụ thu, nhân viên lập và thông tin khách hàng. \\
-		v\_doanh\_thu\_thang & Tổng hợp số hóa đơn, tiền phòng, tiền dịch vụ, thuế và tổng doanh thu theo \code{(MaKS, Nam, Thang)}. \\
-		v\_doanh\_thu\_khach\_san & Tổng hợp doanh thu và số phòng theo từng cơ sở khách sạn để so sánh hiệu suất chuỗi. \\
-		v\_khach\_hang\_thong\_ke & Thống kê số lần đặt, tổng chi tiêu (\code{fn\_tong\_chi\_tieu}) và hạng thành viên (\code{fn\_hang\_khach\_hang}). \\
-		v\_dich\_vu\_thong\_ke & Xếp hạng tần suất sử dụng và doanh thu từng dịch vụ theo cơ sở. \\
-		v\_doanh\_thu\_loai\_phong & Phân tích doanh thu từ \code{PHONG\_DEM} theo từng hạng phòng và cơ sở. \\
-		v\_buong\_phong\_chi\_tiet & Hàng đợi công việc dọn phòng gắn số phòng, tầng, người giao, người thực hiện và thời gian. \\
-		v\_lich\_bao\_tri\_chi\_tiet & Danh sách lịch bảo trì phòng gắn tên cơ sở, số phòng, khoảng ngày và trạng thái. \\
-		\bottomrule
-	\end{tabularx}
-\end{table}
+Các View trong \code{database/04\_views\_events.sql} đóng gói các phép \code{JOIN} đa bảng và hàm tính toán, đồng thời là lớp trừu tượng quan trọng để cấp quyền \code{SELECT} chọn lọc cho các vai trò \code{role\_ketoan}, \code{role\_letan} và \code{role\_buongphong}:
+\begin{itemize}
+	\item \textbf{Nhóm vận hành (5 views):} \code{v\_phong\_chi\_tiet} (phòng kèm giá động hôm nay), \code{v\_dat\_phong\_tong\_hop} (phiếu đặt kèm danh sách phòng, tổng tiền, đã thu và công nợ), \code{v\_hoa\_don\_chi\_tiet} (đầy đủ thành phần thuế/phí/phụ thu), \code{v\_buong\_phong\_chi\_tiet} (hàng đợi dọn phòng) và \code{v\_lich\_bao\_tri\_chi\_tiet} (lịch bảo trì theo cơ sở).
+	\item \textbf{Nhóm thống kê \& báo cáo (5 views):} \code{v\_doanh\_thu\_thang} (doanh thu theo \code{MaKS, Nam, Thang}), \code{v\_doanh\_thu\_khach\_san} (so sánh hiệu suất toàn chuỗi), \code{v\_doanh\_thu\_loai\_phong} (phân tích từ \code{PHONG\_DEM}), \code{v\_dich\_vu\_thong\_ke} (xếp hạng dịch vụ) và \code{v\_khach\_hang\_thong\_ke} (số lần đặt, tổng chi tiêu và hạng thành viên).
+\end{itemize}
 
 \subsection{2 Scheduled Events tự động hóa vận hành}
 
