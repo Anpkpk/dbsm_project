@@ -1,0 +1,157 @@
+%----------------------------------------------------------------------------------------
+%	CHƯƠNG 5: TRIỂN KHAI, VẬN HÀNH VÀ KIỂM THỬ HỆ THỐNG
+%----------------------------------------------------------------------------------------
+
+\chapter{Triển khai, Vận hành và Kiểm thử hệ thống}
+\label{Chapter5}
+
+Chương này trình bày kiến trúc triển khai đóng gói bằng Docker Compose, quy trình sao lưu và kiểm thử khôi phục tự động, bộ dữ liệu mẫu đồng nhất cho chuỗi 3 cơ sở, kết quả thực thi bộ \textbf{10 kịch bản kiểm thử tự động} và quy trình trình diễn thực tế kèm theo dõi nhật ký SQL trực tiếp.
+
+%----------------------------------------------------------------------------------------
+\section{Kiến trúc triển khai Docker Compose và Sao lưu -- Khôi phục}
+\label{sec:c5-docker-backup}
+
+\subsection{Triển khai 3 container độc lập với Docker Compose}
+
+Hệ thống cung cấp cấu hình \code{docker-compose.yml}, \code{docker/Dockerfile.php} và \code{docker/nginx.conf} cho phép dựng toàn bộ môi trường chỉ với một lệnh \code{docker compose up -d --build}. Ba dịch vụ chạy trên mạng nội bộ riêng biệt và đọc thông tin cấu hình từ tệp \code{.env} (không lưu cứng mật khẩu trong mã nguồn):
+\begin{itemize}
+	\item \textbf{Container \code{nginx} (Nginx 1.25 Alpine):} Lắng nghe cổng \code{8080}, phục vụ tài nguyên tĩnh và chuyển tiếp các yêu cầu \code{.php} sang \code{php-fpm:9000} qua FastCGI.
+	\item \textbf{Container \code{php} (PHP 8.2 FPM):} Cài đặt mở rộng \code{pdo\_mysql}, \code{mysqli}, gắn mã nguồn \code{web/} và kết nối tới \code{mariadb:3306}.
+	\item \textbf{Container \code{mariadb} (MariaDB 10.11):} Khởi động với cờ \code{--event-scheduler=ON}, \code{--character-set-server=utf8mb4}, \code{--collation-server=utf8mb4\_unicode\_ci}, tự động nạp lần lượt 6 tệp SQL khởi tạo (\code{01\_schema.sql} $\rightarrow$ \code{06\_security.sql}) và gắn volume bền vững \code{mariadb\_data}.
+\end{itemize}
+
+\subsection{Quy trình Sao lưu và Kiểm thử khôi phục tự động}
+
+Nhằm bảo đảm khả năng phục hồi sau sự cố (Disaster Recovery), nhóm xây dựng hai kịch bản vận hành chuẩn hóa:
+\begin{itemize}
+	\item \textbf{\code{backup.sh}:} Sử dụng \code{mariadb-dump} với bộ cờ nhất quán cho InnoDB: \code{--single-transaction} (không khóa bảng khi sao lưu trực tuyến), \code{--routines}, \code{--triggers}, \code{--events}, nén \code{gzip} theo dấu thời gian và tự động xoay vòng giữ lại bản sao lưu trong 14 ngày gần nhất.
+	\item \textbf{\code{restore\_test.sh}:} Lấy bản sao lưu \code{.sql.gz} mới nhất, tạo một CSDL kiểm chứng tạm (\code{hotel\_db\_restore\_test}), giải nén nạp lại toàn bộ cấu trúc -- dữ liệu -- hàm -- thủ tục -- trigger, sau đó đối chiếu số lượng bảng, số dòng bảng cốt lõi và xóa CSDL tạm sau khi xác nhận khớp hoàn toàn.
+\end{itemize}
+
+Kiến trúc triển khai Docker Compose kết hợp luồng Sao lưu -- Kiểm thử khôi phục được thể hiện tại Hình~\ref{fig:c5-docker}.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Người dùng
+		\node[archbox, text width=2.5cm, fill=husLightGray] (cli) at (-9.0, 1.8)
+			{Trình duyệt\\(\code{:8080})};
+
+		% Tiêu đề Docker đặt bên trong khung trên cùng
+		\node[font=\footnotesize\bfseries, text=husNavy] (dhdr) at (1.1, 3.2)
+			{DOCKER COMPOSE NETWORK (\code{hotel\_net})};
+
+		% 3 Containers giãn cách rộng, có text width cố định
+		\node[subbox, text width=3.3cm, fill=husLightGreen, draw=husGreen] (ng) at (-4.2, 1.8)
+			{\textbf{Nginx 1.25}\\Reverse Proxy\\Static + FastCGI};
+		\node[subbox, text width=3.3cm, fill=husLightBlue, draw=husSky] (php) at (1.1, 1.8)
+			{\textbf{PHP 8.2 FPM}\\Web Quản trị\\+ Online Portal};
+		\node[subbox, text width=3.7cm, fill=husLightAmber, draw=husAmber] (db) at (6.6, 1.8)
+			{\textbf{MariaDB 10.11}\\InnoDB 26 bảng\\Event Scheduler ON};
+
+		\begin{scope}[on background layer]
+			\node[tierframe, draw=husNavy, fill=husLightBlue!20, fit=(dhdr)(ng)(php)(db)] (dnet) {};
+		\end{scope}
+
+		% Khối Backup & Restore phía dưới (giãn ngang rộng rãi, không dính nhau)
+		\node[subbox, text width=4.2cm, fill=husLightPurple, draw=husPurple] (bk) at (6.6, -2.6)
+			{\textbf{\code{backup.sh}}\\single-transaction + routines\\+ triggers + events (.sql.gz)};
+		\node[subbox, text width=4.6cm, fill=husLightTeal, draw=husTeal] (rt) at (-0.6, -2.6)
+			{\textbf{\code{restore\_test.sh}}\\Nạp vào \code{hotel\_db\_restore\_test}\\Đối chiếu bảng, dòng, đối tượng};
+		\node[state final, text width=3.2cm] (ok) at (-7.4, -2.6)
+			{Xác nhận toàn vẹn\\\& Xóa DB tạm};
+
+		% Mũi tên thoáng với nhãn nằm gọn giữa khoảng trống
+		\draw[arr, line width=1pt] (cli.east) -- node[lbl, above]{HTTP} (ng.west);
+		\draw[arr, line width=1pt] (ng.east) -- node[lbl, above]{FastCGI} (php.west);
+		\draw[arr, line width=1pt] (php.east) -- node[lbl, above]{PDO :3306} (db.west);
+
+		\draw[arr, draw=husPurple, line width=1pt] (db.south) -- node[lbl, right=4pt]{Dump định kỳ} (bk.north);
+		\draw[arr, draw=husTeal, line width=1pt] (bk.west) -- node[lbl, above]{Bản mới nhất} (rt.east);
+		\draw[arrgreen, line width=1pt] (rt.west) -- node[lbl, above]{Khớp 100\%} (ok.east);
+	\end{tikzpicture}%
+	}
+	\caption{Kiến trúc triển khai Docker Compose và quy trình Sao lưu -- Kiểm thử khôi phục tự động.}
+	\label{fig:c5-docker}
+\end{figure}
+
+%----------------------------------------------------------------------------------------
+\section{Bộ dữ liệu mẫu đồng nhất (\code{generate\_seed.py} \& \code{05\_seed.sql})}
+\label{sec:c5-seed}
+
+Tập tin \code{database/05\_seed.sql} (được sinh nhất quán bằng \code{database/generate\_seed.py} với hạt giống ngẫu nhiên cố định) khởi tạo dữ liệu thực tế cho toàn chuỗi gồm 3 khách sạn, bảo đảm toàn bộ khóa ngoại, bảng \code{PHONG\_DEM}, hóa đơn và sổ cái \code{THANH\_TOAN} khớp tuyệt đối với nhau (Bảng~\ref{tab:c5-seed}).
+
+\begin{table}[H]
+	\centering
+	\caption{Thống kê bộ dữ liệu mẫu khởi tạo của chuỗi HotelDB Chain.}
+	\label{tab:c5-seed}
+	\small
+	\begin{tabularx}{\textwidth}{>{\bfseries}l c X}
+		\toprule
+		\rowcolor{tblhead}
+		\tabhead{Đối tượng dữ liệu} & \tabhead{Số lượng} & \tabhead{Phân bổ chi tiết trong hệ thống} \\
+		\midrule
+		Khách sạn (\code{KHACH\_SAN}) & 3 & \code{HN01} (Hà Nội, 4*), \code{DN01} (Đà Nẵng, 5*), \code{SG01} (TP.HCM, 4*). \\
+		Hạng phòng (\code{LOAI\_PHONG}) & 4 & \code{STD} (Standard), \code{DLX} (Deluxe), \code{SUI} (Suite), \code{FAM} (Family). \\
+		Phòng vật lý (\code{PHONG}) & 54 & 18 phòng/cơ sở (tầng 1--3), phân bổ đủ 4 trạng thái \code{Trong}, \code{DangO}, \code{DonDep}, \code{BaoTri}. \\
+		Khách hàng (\code{KHACH\_HANG}) & 30 & Hồ sơ dùng chung toàn chuỗi với đủ 3 hạng thành viên (\code{Moi}, \code{ThanThiet}, \code{VIP}). \\
+		Nhân viên (\code{NHAN\_VIEN}) & 10 & Đủ 5 vai trò: 1 Quản trị chuỗi (\code{admin}), 3 Quản lý cơ sở, 3 Lễ tân, 2 Kế toán, 1 Buồng phòng. \\
+		Phiếu đặt phòng (\code{DAT\_PHONG}) & 51 & Trải đều 3 cơ sở và đủ 6 trạng thái (\code{ChoCoc}, \code{DaDat}, \code{DaNhan}, \code{DaTra}, \code{DaHuy}, \code{NoShow}). \\
+		Giá mùa, Cuối tuần, Ngày lễ & Đầy đủ & 6 khung giá mùa cao điểm, hệ số Thứ 6--Thứ 7--CN, 7 ngày lễ quốc gia và 4 mã khuyến mãi. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+%----------------------------------------------------------------------------------------
+\section{Bộ 10 Kịch bản Kiểm thử tự động (\code{tests/run\_tests.py})}
+\label{sec:c5-tests}
+
+Để chứng minh các cơ chế nâng cao của CSDL và ứng dụng Web hoạt động chính xác dưới điều kiện khắc nghiệt, nhóm xây dựng bộ kiểm thử tự động \code{tests/run\_tests.py} gồm \textbf{10 kịch bản cốt lõi} (sử dụng \code{concurrent.futures.ThreadPoolExecutor} để mô phỏng 20 phiên đồng thời thực tế). Bảng~\ref{tab:c5-tests} tổng hợp mục tiêu, phương pháp kiểm chứng và kết quả đạt được của từng kịch bản.
+
+\begin{longtable}{>{\bfseries\scriptsize}c >{\scriptsize}p{4.3cm} >{\scriptsize}p{6.5cm} >{\bfseries\scriptsize}c}
+	\caption{Kết quả thực thi 10 kịch bản kiểm thử tự động trên hệ thống HotelDB Chain.}
+	\label{tab:c5-tests}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{STT} & \textbf{Kịch bản kiểm thử} & \textbf{Phương pháp thực thi \& Điều kiện xác nhận} & \textbf{Kết quả} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{STT} & \textbf{Kịch bản kiểm thử} & \textbf{Phương pháp thực thi \& Điều kiện xác nhận} & \textbf{Kết quả} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	1 & 20 phiên đồng thời đặt 1 phòng cùng đêm & Khởi chạy 20 luồng song song gọi \code{sp\_tao\_dat\_phong} trên cùng \code{PhongID} và khoảng ngày. Xác nhận đúng \textbf{1/20} phiên thành công, 19 phiên bị chặn an toàn, không lỗi rò rỉ. & ĐẠT \\
+	\addlinespace
+	2 & Khách trả ngày $D$, khách khác nhận ngày $D$ & Tạo phiếu 1 cho $[D_1, D)$ và phiếu 2 cho $[D, D_2)$. Xác nhận nửa khoảng lưu trú không xung đột trên \code{PHONG\_DEM}. & ĐẠT \\
+	\addlinespace
+	3 & Gia hạn đè lên đêm đã bán bị từ chối & Gọi \code{sp\_doi\_ngay} kéo dài ngày trả của phiếu 1 đè sang đêm đã bán của phiếu 2. Xác nhận bị từ chối và \code{NgayTra} cũ được bảo toàn. & ĐẠT \\
+	\addlinespace
+	4 & Đổi giá sau khi đặt, tiền phiếu cũ không đổi & Tăng \code{GiaCoBan} trong \code{KHACH\_SAN\_LOAI\_PHONG} sau khi tạo phiếu. Xác nhận \code{fn\_tien\_phong} của phiếu cũ giữ nguyên tuyệt đối. & ĐẠT \\
+	\addlinespace
+	5 & Chống IDOR: Lễ tân KS A truy cập phiếu KS B & Hàm \code{require\_record\_hotel\_access()} chặn mọi yêu cầu truy cập bản ghi khác \code{MaKS} và trả mã \textbf{HTTP 403 Forbidden}. & ĐẠT \\
+	\addlinespace
+	6 & Luồng tài chính: Cọc $\rightarrow$ Check-out $\rightarrow$ Thanh toán & Thực hiện đầy đủ đặt cọc, check-in, check-out lập hóa đơn, thanh toán phần còn lại. Xác nhận \code{fn\_cong\_no(MaDP) = 0}. & ĐẠT \\
+	\addlinespace
+	7 & Hủy đúng hạn hoàn đủ cọc & Gọi \code{sp\_huy\_dat\_phong} trước \code{HanHuyMienPhiGio}. Xác nhận sinh bút toán \code{HoanTien} và \code{fn\_tong\_da\_thu = 0}. & ĐẠT \\
+	\addlinespace
+	8 & Đặt nhiều phòng có 1 phòng trùng: Rollback toàn bộ & Đặt danh sách 2 phòng trong đó 1 phòng đã bán. Xác nhận giao dịch \code{ROLLBACK} hoàn toàn, số dòng \code{DAT\_PHONG} không tăng. & ĐẠT \\
+	\addlinespace
+	9 & POST thiếu CSRF token bị từ chối & Gửi yêu cầu \code{POST} không có \code{\_csrf\_token} tới trang quản trị. Xác nhận máy chủ từ chối với mã \textbf{HTTP 403}. & ĐẠT \\
+	\addlinespace
+	10 & Đối chiếu cấu trúc và dữ liệu toàn vẹn & Chạy kịch bản kiểm tra \code{07\_admin\_checks.sql} và \code{migrate\_001\_multi\_hotel.sql}. Xác nhận khớp số dòng và doanh thu (\code{KetQuaDoiChieu = 'DAT'}). & ĐẠT \\
+\end{longtable}
+
+%----------------------------------------------------------------------------------------
+\section{Quy trình trình diễn trực tiếp và Theo dõi SQL thời gian thực}
+\label{sec:c5-demo}
+
+Bên cạnh bộ kiểm thử tự động, nhóm xây dựng hai tiện ích hỗ trợ trình diễn trực quan trong buổi bảo vệ đồ án:
+\begin{itemize}
+	\item \textbf{\code{scripts/demo\_up.sh}:} Tự động khởi động MariaDB, nạp lại sạch dữ liệu chuẩn từ \code{01\_schema.sql} đến \code{06\_security.sql}, bật PHP built-in server tại \code{http://127.0.0.1:8080} và hiển thị bảng tài khoản đăng nhập mẫu.
+	\item \textbf{\code{scripts/watch\_sql\_log.sh}:} Bật \code{general\_log} của MariaDB và lọc hiển thị theo thời gian thực toàn bộ câu lệnh \code{CALL sp\_*}, \code{SELECT v\_*}, \code{INSERT/UPDATE} đang chạy dưới tầng CSDL khi thao tác trên giao diện Web, giúp hội đồng đánh giá quan sát trực tiếp sự tương tác giữa PHP PDO và MariaDB.
+\end{itemize}
+

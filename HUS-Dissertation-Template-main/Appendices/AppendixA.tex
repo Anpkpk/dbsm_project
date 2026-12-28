@@ -1,0 +1,59 @@
+%----------------------------------------------------------------------------------------
+%	PHỤ LỤC A: TỔNG HỢP DANH MỤC ĐỐI TƯỢNG CƠ SỞ DỮ LIỆU
+%----------------------------------------------------------------------------------------
+
+\chapter{Tổng hợp Danh mục Đối tượng Cơ sở dữ liệu}
+\label{AppendixA}
+
+Phụ lục này tổng hợp đầy đủ số lượng và vai trò của toàn bộ các đối tượng được tạo trong lược đồ \code{hotel\_db} (phiên bản cuối cùng trên nhánh \code{main}), phục vụ công tác tra cứu nhanh và đối chiếu khi kiểm thử.
+
+\section{Thống kê tổng quan các đối tượng trong \code{hotel\_db}}
+
+\begin{table}[H]
+	\centering
+	\caption{Bảng tổng hợp số lượng đối tượng CSDL theo từng tệp SQL cài đặt.}
+	\label{tab:appa-summary}
+	\small
+	\begin{tabularx}{\textwidth}{>{\ttfamily}l c X}
+		\toprule
+		\rowcolor{tblhead}
+		\textbf{Tệp SQL} & \textbf{Số đối tượng} & \textbf{Thành phần chi tiết} \\
+		\midrule
+		00\_setup\_user.sql & 1 DB + 1 User & Khởi tạo CSDL \code{hotel\_db} (\code{utf8mb4\_unicode\_ci}) và tài khoản ứng dụng \code{hotel\_app}. \\
+		01\_schema.sql & 26 Bảng + 16 Index & Toàn bộ 26 bảng InnoDB chuẩn 3NF, ràng buộc PK/FK/UK/CHECK/GENERATED và 16 chỉ mục composite. \\
+		02\_functions\_procedures.sql & 12 Func + 19 Proc & Định giá động, chống đặt trùng \code{PHONG\_DEM}, đổi ngày/phòng, check-in/out, tách/gộp hóa đơn, KPI CTE đệ quy, Cursor tăng giá. \\
+		03\_triggers.sql & 14 Triggers & Máy trạng thái 6 trạng thái, đồng bộ buồng phòng, sổ cái \code{THANH\_TOAN} bất biến, nhật ký kiểm toán và lịch sử giá. \\
+		04\_views\_events.sql & 10 Views + 2 Events & 10 khung nhìn tổng hợp báo cáo/phân quyền và 2 tác vụ tự động (nhả phòng giữ 15', hủy No-Show). \\
+		05\_seed.sql & 3 KS, 54 Phòng & Dữ liệu mẫu chuẩn hóa: 3 cơ sở, 54 phòng, 30 khách hàng, 10 nhân viên, 51 phiếu đặt phòng. \\
+		06\_security.sql & 4 Roles + 4 Users & 4 vai trò \code{role\_quanly}, \code{role\_letan}, \code{role\_ketoan}, \code{role\_buongphong} kèm \code{SET DEFAULT ROLE}. \\
+		07\_admin\_checks.sql & Bộ truy vấn kiểm tra & Kiểm tra \code{event\_scheduler}, kiểm chứng \code{EXPLAIN} chỉ mục và đối chiếu toàn vẹn dữ liệu. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\section{Truy vấn kiểm chứng nhanh trên MariaDB}
+
+Để kiểm tra toàn bộ số lượng đối tượng sau khi nạp CSDL, có thể thực thi đoạn truy vấn kiểm tra hệ thống sau trên \code{INFORMATION\_SCHEMA}:
+
+\begin{lstlisting}[style=codeSQL, caption={Truy vấn đối chiếu số lượng đối tượng CSDL trong \code{hotel\_db}.}, label={lst:appa-verify}]
+SELECT 'TABLES' AS ObjectType, COUNT(*) AS Total
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = 'hotel_db' AND TABLE_TYPE = 'BASE TABLE'
+UNION ALL
+SELECT 'VIEWS', COUNT(*)
+FROM information_schema.VIEWS WHERE TABLE_SCHEMA = 'hotel_db'
+UNION ALL
+SELECT 'FUNCTIONS', COUNT(*)
+FROM information_schema.ROUTINES
+WHERE ROUTINE_SCHEMA = 'hotel_db' AND ROUTINE_TYPE = 'FUNCTION'
+UNION ALL
+SELECT 'PROCEDURES', COUNT(*)
+FROM information_schema.ROUTINES
+WHERE ROUTINE_SCHEMA = 'hotel_db' AND ROUTINE_TYPE = 'PROCEDURE'
+UNION ALL
+SELECT 'TRIGGERS', COUNT(*)
+FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'hotel_db'
+UNION ALL
+SELECT 'EVENTS', COUNT(*)
+FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'hotel_db';
+\end{lstlisting}

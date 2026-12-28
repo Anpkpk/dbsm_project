@@ -1,0 +1,43 @@
+%----------------------------------------------------------------------------------------
+%	MỞ ĐẦU (Chapter 0)
+%----------------------------------------------------------------------------------------
+
+\chapter*{MỞ ĐẦU}
+\addcontentsline{toc}{chapter}{MỞ ĐẦU}
+\label{Chapter0}
+
+\section*{1. Lý do chọn đề tài}
+
+Trong bối cảnh ngành du lịch và lưu trú phát triển mạnh mẽ theo mô hình chuỗi đa chi nhánh, bài toán quản lý vận hành khách sạn không còn dừng lại ở phạm vi lưu trữ danh sách phòng hay ghi chép hóa đơn đơn lẻ tại một cơ sở. Các doanh nghiệp vận hành nhiều khách sạn tại các tỉnh, thành phố khác nhau (chẳng hạn Hà Nội, Đà Nẵng, Thành phố Hồ Chí Minh) phải đối mặt đồng thời với hàng loạt thách thức kỹ thuật cốt lõi của lĩnh vực \textbf{Cơ sở dữ liệu (CSDL)}:
+
+\begin{itemize}
+	\item \textbf{Tính toàn vẹn và cô lập dữ liệu đa cơ sở (Multi-tenant Isolation):} Nhiều khách sạn cùng sử dụng chung một hệ thống nhưng có số phòng vật lý trùng nhau (ví dụ cả 3 cơ sở đều có phòng \code{101}, \code{201}), có bảng giá cơ bản, chính sách thuế VAT, phí dịch vụ và đội ngũ nhân sự riêng biệt. Tuy nhiên, hồ sơ khách hàng thân thiết và danh mục hạng phòng chuẩn lại cần dùng chung trên toàn chuỗi để phục vụ tích điểm và thống kê hợp nhất.
+	\item \textbf{Bài toán tranh chấp đồng thời (Concurrency Control \& Anti-Overbooking):} Tại cùng một thời điểm, nhiều lễ tân tại quầy và hàng chục khách hàng trên cổng đặt phòng trực tuyến có thể đồng thời gửi yêu cầu đặt cùng một phòng trong cùng khoảng ngày. Nếu chỉ kiểm tra phòng trống bằng câu lệnh \code{SELECT} thông thường ở tầng ứng dụng, hiện tượng tranh chấp (race condition) sẽ dẫn đến bán trùng phòng (overbooking), gây thiệt hại nghiêm trọng về uy tín và tài chính.
+	\item \textbf{Bài toán định giá động và bảo toàn dữ liệu lịch sử (Dynamic Pricing \& Immutability):} Giá phòng biến động theo từng đêm lưu trú dựa trên mùa cao điểm, ngày lễ quốc gia và hệ số cuối tuần. Khi quản lý điều chỉnh bảng giá, toàn bộ phiếu đặt phòng đã chốt trước đó không được phép thay đổi số tiền. Tương tự, sổ cái giao dịch thu/chi phải mang tính bất biến (immutable ledger) để phục vụ công tác kiểm toán và đối soát kế toán.
+	\item \textbf{Tự động hóa quy trình nghiệp vụ tại tầng CSDL:} Việc đồng bộ trạng thái phòng sau khi khách trả phòng sang bộ phận buồng phòng, tự động hủy các phiếu đặt online quá hạn giữ phòng 15 phút hoặc phiếu \textit{no-show}, cũng như kiểm soát chặt chẽ vòng đời chuyển trạng thái phiếu đặt cần được bảo chứng ngay trong Hệ quản trị Cơ sở dữ liệu (HQTCSDL) thay vì phó mặc hoàn toàn cho tầng ứng dụng.
+\end{itemize}
+
+Xuất phát từ những yêu cầu thực tiễn và giá trị học thuật đó, Nhóm 4 lựa chọn đề tài \textbf{``Thiết kế và Xây dựng Hệ thống Cơ sở Dữ liệu Quản lý Chuỗi Khách sạn (HotelDB Chain)''} nhằm vận dụng toàn diện các kiến thức chuyên sâu của môn học Cơ sở dữ liệu — từ phân tích thiết kế mô hình thực thể -- liên kết chuẩn Peter Chen, chuẩn hóa lược đồ quan hệ đến dạng chuẩn 3NF/BCNF, lập trình Stored Function, Stored Procedure, Trigger, View, Scheduled Event, tối ưu hóa chỉ mục và kiểm soát giao dịch trong MariaDB 10.11+, cho tới xây dựng ứng dụng Web PHP 8 PDO đầy đủ phân quyền, bảo mật và đóng gói triển khai bằng Docker.
+
+\section*{2. Mục tiêu và phạm vi nghiên cứu}
+
+Đề tài hướng tới hoàn thiện một hệ thống quản lý chuỗi khách sạn (PMS -- Property Management System) hoàn chỉnh, đáp ứng các tiêu chuẩn kỹ thuật sau:
+\begin{enumerate}
+	\item Thiết kế lược đồ CSDL quan hệ chuẩn hóa gồm \textbf{26 bảng} thuộc 4 phân hệ nghiệp vụ, sử dụng động cơ lưu trữ InnoDB với bộ mã \code{utf8mb4\_unicode\_ci}, bảo đảm đầy đủ ràng buộc khóa chính, khóa ngoại, khóa duy nhất, miền giá trị (\code{CHECK}) và cột sinh tự động (\code{STORED GENERATED}).
+	\item Xây dựng tầng nghiệp vụ sâu trong MariaDB gồm \textbf{12 Stored Functions}, \textbf{19 Stored Procedures}, \textbf{14 Triggers}, \textbf{10 Views}, \textbf{2 Scheduled Events}, \textbf{16 chỉ mục composite} và \textbf{4 vai trò CSDL (Database Roles)}.
+	\item Giải quyết triệt để bài toán chống đặt trùng bằng mô hình bảng tồn kho theo đêm \code{PHONG\_DEM(PhongID, Ngay)} kết hợp khóa bi quan \code{SELECT ... FOR UPDATE}, khóa phòng theo thứ tự tăng dần để phòng tránh bế tắc (deadlock) và cơ chế tự động thử lại tối đa 3 lần khi gặp lỗi \code{1213}.
+	\item Phát triển giao diện Web quản trị nội bộ (25+ trang chức năng) và Cổng đặt phòng trực tuyến (3 trang) bằng PHP 8 thuần sử dụng PDO Prepared Statements, áp dụng phân quyền 2 lớp, chống IDOR (HTTP 403), mã hóa mật khẩu \code{bcrypt}, chống CSRF, tự động khóa tài khoản khi đăng nhập sai và che giấu dữ liệu nhạy cảm (CCCD) kèm nhật ký kiểm toán.
+	\item Xây dựng bộ dữ liệu mẫu đồng nhất cho chuỗi 3 khách sạn (\code{HN01}, \code{DN01}, \code{SG01}) gồm 54 phòng, 30 khách hàng, 10 nhân viên và 51 phiếu đặt phòng; triển khai bộ \textbf{10 kịch bản kiểm thử tự động} bằng Python, kịch bản sao lưu/khôi phục định kỳ và đóng gói chạy một lệnh qua Docker Compose.
+\end{enumerate}
+
+\section*{3. Bố cục báo cáo}
+
+Ngoài phần Mở đầu, Danh mục tài liệu tham khảo và các Phụ lục, nội dung chính của báo cáo được trình bày thành 6 chương:
+\begin{itemize}
+	\item \textbf{Chương 1 -- Tổng quan bài toán và Yêu cầu hệ thống:} Trình bày bối cảnh nghiệp vụ chuỗi khách sạn, các tác nhân tham gia, đặc tả yêu cầu chức năng và phi chức năng, lựa chọn công nghệ và kiến trúc 3 tầng tổng thể của hệ thống.
+	\item \textbf{Chương 2 -- Phân tích và Thiết kế Cơ sở dữ liệu:} Trình bày sơ đồ thực thể -- liên kết (ERD) chuẩn Peter Chen cho từng phân hệ, ánh xạ sang mô hình quan hệ 26 bảng, đặc tả chi tiết cấu trúc từng bảng, chứng minh đạt dạng chuẩn 3NF và chiến lược đánh chỉ mục tối ưu truy vấn.
+	\item \textbf{Chương 3 -- Lập trình Cơ sở dữ liệu nâng cao trong MariaDB:} Phân tích thiết kế và cài đặt 12 Stored Functions, 19 Stored Procedures, 14 Triggers, 10 Views và 2 Scheduled Events; đi sâu vào thuật toán định giá động \code{fn\_gia\_dem}, giao dịch chống đặt trùng \code{sp\_tao\_dat\_phong}, máy trạng thái vòng đời phiếu đặt, quy trình gộp/tách hóa đơn và báo cáo KPI bằng CTE đệ quy.
+	\item \textbf{Chương 4 -- Xây dựng Ứng dụng Web, Phân quyền và Bảo mật:} Trình bày kiến trúc tầng ứng dụng PHP 8 PDO, cơ chế chuyển đổi ngữ cảnh khách sạn, phân quyền 2 lớp (Web RBAC \& MariaDB Roles), phòng chống IDOR/SQLi/CSRF/XSS, cổng đặt phòng trực tuyến 15 phút và hệ thống báo cáo KPI (Occupancy, ADR, RevPAR).
+	\item \textbf{Chương 5 -- Triển khai, Vận hành và Kiểm thử hệ thống:} Trình bày kiến trúc đóng gói Docker Compose, quy trình sao lưu và kiểm thử khôi phục tự động, bộ sinh dữ liệu mẫu, kết quả thực nghiệm 10 kịch bản kiểm thử tự động và quy trình trình diễn trực tiếp.
+	\item \textbf{Chương 6 -- Kết luận và Hướng phát triển:} Tổng kết những kết quả đạt được, đánh giá ưu -- nhược điểm của hệ thống và đề xuất các hướng mở rộng thực tế.
+\end{itemize}

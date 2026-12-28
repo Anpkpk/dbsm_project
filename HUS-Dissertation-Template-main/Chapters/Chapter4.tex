@@ -1,0 +1,191 @@
+%----------------------------------------------------------------------------------------
+%	CHƯƠNG 4: XÂY DỰNG ỨNG DỤNG WEB, PHÂN QUYỀN VÀ BẢO MẬT
+%----------------------------------------------------------------------------------------
+
+\chapter{Xây dựng Ứng dụng Web, Phân quyền và Bảo mật}
+\label{Chapter4}
+
+Để kiểm chứng và khai thác trọn vẹn sức mạnh của tầng Cơ sở dữ liệu MariaDB, nhóm xây dựng ứng dụng Web hoàn chỉnh bằng \textbf{PHP 8 thuần + PDO} gồm hơn 25 trang quản trị nội bộ và 3 trang Cổng đặt phòng trực tuyến. Chương này trình bày kiến trúc tầng ứng dụng, cơ chế ngữ cảnh đa khách sạn, hệ thống phân quyền 2 lớp (Web RBAC \& MariaDB Roles), phòng thủ bảo mật nhiều lớp, luồng đặt phòng online 15 phút và hệ thống báo cáo KPI chuẩn ngành khách sạn.
+
+%----------------------------------------------------------------------------------------
+\section{Kiến trúc tầng ứng dụng PHP 8 PDO và Ngữ cảnh đa cơ sở}
+\label{sec:c4-app-arch}
+
+Tầng ứng dụng đặt trong thư mục \code{web/} được tổ chức gọn nhẹ, không phụ thuộc framework nặng nhằm giữ tính minh bạch khi gọi trực tiếp các Stored Procedure, Function và View:
+\begin{itemize}
+	\item \code{web/includes/config.php}: Nạp cấu hình kết nối CSDL từ biến môi trường (\code{.env}), định nghĩa hằng số bảo mật (\code{SESSION\_TIMEOUT\_SEC = 1800}, \code{MAX\_LOGIN\_FAILS = 5}, \code{LOCKOUT\_MINUTES = 15}).
+	\item \code{web/includes/db.php}: Khởi tạo singleton kết nối \code{PDO} với \code{PDO::ATTR\_EMULATE\_PREPARES => false} (bắt buộc sử dụng native Prepared Statements của MariaDB chống SQL Injection tuyệt đối) và tự động thiết lập biến phiên CSDL \code{SET @app\_user = ?, @app\_ks = ?} ngay sau khi kết nối để mọi Trigger audit ghi chính xác nhân viên và cơ sở thực hiện.
+	\item \code{web/includes/auth.php}: Quản lý phiên đăng nhập an toàn (cookie \code{HttpOnly}, \code{SameSite=Lax}, \code{Secure} khi chạy HTTPS), bảo vệ CSRF, kiểm tra vai trò (\code{require\_role()}), quản lý cơ sở đang chọn (\code{active\_hotel\_id()}) và kiểm tra quyền sở hữu bản ghi (\code{require\_record\_hotel\_access()}).
+	\item \code{web/includes/helpers.php}: Cung cấp các hàm thoát ký tự chống XSS (\code{e()}), định dạng tiền tệ VNĐ (\code{vnd()}), che giấu số CCCD (\code{mask\_cccd()}), hiển thị badge trạng thái và thông báo flash.
+\end{itemize}
+
+\subsection{Cơ chế chuyển đổi ngữ cảnh đa khách sạn (\code{active\_hotel\_id})}
+
+Khi nhân viên đăng nhập thành công, hệ thống truy vấn bảng \code{NHAN\_VIEN\_KHACH\_SAN} để nạp danh sách các cơ sở và vai trò tương ứng vào phiên làm việc (\code{\$\_SESSION['hotels']}).
+\begin{itemize}
+	\item Với \textbf{Quản trị chuỗi} (\code{LaQuanTriChuoi = 1}): Thanh điều hướng hiển thị bộ chuyển đổi nhanh (\code{switch\_hotel.php}) cho phép chuyển qua lại giữa \code{HN01}, \code{DN01}, \code{SG01} hoặc xem báo cáo hợp nhất toàn chuỗi.
+	\item Với nhân sự chi nhánh (\code{QuanLyKS}, \code{LeTan}, \code{KeToan}, \code{BuongPhong}): Hệ thống cố định \code{active\_hotel\_id()} trong phạm vi các cơ sở được phân công. Mọi truy vấn hiển thị danh sách phòng, phiếu đặt, hóa đơn, khách hàng và buồng phòng đều lọc theo \code{MaKS = active\_hotel\_id()}.
+\end{itemize}
+
+%----------------------------------------------------------------------------------------
+\section{Hệ thống Phân quyền 2 lớp và Chống truy cập trái phép (IDOR)}
+\label{sec:c4-rbac}
+
+Điểm khác biệt quan trọng về bảo mật của \textbf{HotelDB Chain} là thiết kế \textbf{phân quyền đồng bộ 2 lớp} (Defense-in-Depth): lớp ứng dụng (Web RBAC + Anti-IDOR) và lớp hệ quản trị cơ sở dữ liệu (MariaDB Roles với \code{SET DEFAULT ROLE}), được mô tả trong Hình~\ref{fig:c4-security}.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		% Cột 1: Trình duyệt
+		\node[archbox, text width=2.8cm, fill=husLightGray] (usr) at (-9.6, 2.8)
+			{Trình duyệt /\\Người dùng};
+
+		% Cột 2: Lớp 1, Lớp 2, HTTP 403 (cách dọc rộng rãi)
+		\node[subbox, text width=5.6cm, fill=husLightBlue, draw=husSky, align=left] (l1) at (-2.8, 2.8)
+			{\textbf{Lớp 1: Xác thực \& Phiên}\\
+			$\bullet$ Mật khẩu \code{bcrypt} (auto-upgrade)\\
+			$\bullet$ Khóa 15' sau 5 lần sai\\
+			$\bullet$ Hết phiên sau 30' không thao tác\\
+			$\bullet$ CSRF Token trên mọi POST};
+
+		\node[subbox, text width=5.6cm, fill=husLightTeal, draw=husTeal, align=left] (l2) at (-2.8, -2.4)
+			{\textbf{Lớp 2: Web RBAC \& Anti-IDOR}\\
+			$\bullet$ 5 vai trò Web theo cơ sở\\
+			$\bullet$ \code{require\_record\_hotel\_access()}\\
+			$\bullet$ Chặn chéo cơ sở $\rightarrow$ \textbf{HTTP 403}\\
+			$\bullet$ Che CCCD + Audit \code{VIEW\_CCCD}};
+
+		\node[state err, text width=4.0cm] (err) at (-2.8, -6.2) {HTTP 403 Forbidden\\(Từ chối truy cập)};
+
+		% Cột 3: Tầng CSDL MariaDB (cách ngang rộng 3.4cm để mũi tên cực thoáng)
+		\node[subbox, text width=5.6cm, fill=husLightAmber, draw=husAmber, align=left] (l3) at (6.4, -2.4)
+			{\textbf{Lớp 3: Tầng CSDL MariaDB}\\
+			$\bullet$ 4 DB Roles (\code{SET DEFAULT ROLE}):\\
+			\quad \code{role\_quanly}, \code{role\_letan},\\
+			\quad \code{role\_ketoan}, \code{role\_buongphong}\\
+			$\bullet$ PDO Native Prepared Statements\\
+			$\bullet$ Biến phiên \code{@app\_user}, \code{@app\_ks}\\
+			$\bullet$ Triggers chặn sửa/xóa sổ cái};
+
+		% Mũi tên thẳng 100%, không cắt hay đè bất kỳ hình nào
+		\draw[arr, line width=1pt] (usr.east) -- node[lbl, above]{HTTPS / POST} (l1.west);
+		\draw[arr, line width=1pt] (l1.south) -- node[lbl, right=4pt]{Phiên hợp lệ} (l2.north);
+		\draw[arr, line width=1pt] (l2.east) -- node[lbl, above]{PDO + \code{@app\_user}} (l3.west);
+		\draw[arrred, line width=1pt] (l2.south) -- node[lbl, right=4pt]{Sai vai trò / Sai \code{MaKS}} (err.north);
+	\end{tikzpicture}%
+	}
+	\caption{Kiến trúc bảo mật và phân quyền nhiều lớp của HotelDB Chain.}
+	\label{fig:c4-security}
+\end{figure}
+
+\subsection{Ma trận phân quyền 5 vai trò ở tầng Web}
+
+Bảng~\ref{tab:c4-rbac-matrix} tổng hợp chi tiết quyền truy cập của 5 vai trò nhân viên trên 10 nhóm chức năng chính của giao diện Web quản trị.
+
+\begin{table}[H]
+	\centering
+	\caption{Ma trận phân quyền 5 vai trò trên tầng ứng dụng Web (X: được phép, R: chỉ xem, --: cấm).}
+	\label{tab:c4-rbac-matrix}
+	\scriptsize
+	\begin{tabularx}{\textwidth}{X c c c c c}
+		\toprule
+		\rowcolor{tblhead}
+		\textbf{Nhóm chức năng / Trang Web} & \textbf{Quản trị chuỗi} & \textbf{Quản lý KS} & \textbf{Lễ tân} & \textbf{Kế toán} & \textbf{Buồng phòng} \\
+		\midrule
+		Quản lý danh sách cơ sở (\code{hotels.php}) & X & -- & -- & -- & -- \\
+		Quản lý nhân sự \& phân quyền (\code{staff.php}) & X & X (KS) & -- & -- & -- \\
+		Cấu hình giá động, chính sách, KM (\code{pricing}, \code{policies}) & X & X (KS) & R & R & -- \\
+		Sơ đồ phòng \& Lịch phòng (\code{rooms}, \code{room\_calendar}) & X & X (KS) & X (KS) & R & R \\
+		Đặt phòng, Check-in/Out, Dịch vụ (\code{bookings*}) & X & X (KS) & X (KS) & R & -- \\
+		Hồ sơ khách hàng \& Hiện CCCD (\code{customers*}) & X & X & X & R & -- \\
+		Hóa đơn, Tách/Gộp \& Sổ cái (\code{invoices}, \code{payments}) & X & X (KS) & X (lập) & X (KS) & -- \\
+		Buồng phòng \& Lịch bảo trì (\code{housekeeping}, \code{maintenance}) & X & X (KS) & X (giao) & -- & X (KS) \\
+		Báo cáo doanh thu \& KPI (\code{reports.php}) & X (Chuỗi) & X (KS) & -- & X (KS) & -- \\
+		Nhật ký kiểm toán \& Lịch sử giá (\code{audit\_log}, \code{price\_history}) & X & X (KS) & -- & R & -- \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Cơ chế phòng chống IDOR (Insecure Direct Object Reference)}
+
+Một lỗ hổng rất phổ biến trong các ứng dụng đa cơ sở là nhân viên tại Khách sạn A thay đổi tham số URL (ví dụ \code{booking\_detail.php?id=42} hoặc \code{invoice\_detail.php?id=19}) để truy cập trái phép phiếu đặt hoặc hóa đơn thuộc Khách sạn B~\cite{owasp2021top10}. Để triệt tiêu lỗ hổng này, mọi trang chi tiết và thao tác ghi trong \textbf{HotelDB Chain} đều gọi hàm \code{require\_record\_hotel\_access(\$recordMaKS)} ngay sau khi truy vấn bản ghi (Danh sách mã~\ref{lst:php-idor}).
+
+\begin{lstlisting}[style=codePHP, caption={Hàm kiểm tra quyền sở hữu cơ sở chống IDOR trong \code{web/includes/auth.php}.}, label={lst:php-idor}]
+function require_record_hotel_access(int $recordHotelId): void {
+    $user = current_user();
+    if (!$user) {
+        redirect('login.php');
+    }
+    if (!empty($user['LaQuanTriChuoi'])) {
+        return; // Chain Admin has cross-hotel visibility
+    }
+    $allowed = array_map('intval', array_column($_SESSION['hotels'] ?? [], 'MaKS'));
+    if (!in_array($recordHotelId, $allowed, true)) {
+        http_response_code(403);
+        echo '<h3>403 Forbidden</h3><p>Ban khong co quyen truy cap du lieu cua khach san khac.</p>';
+        exit;
+    }
+}
+\end{lstlisting}
+
+\subsection{Phân quyền 4 Database Roles trong MariaDB (\code{06\_security.sql})}
+
+Song song với phân quyền Web, hệ thống thiết lập 4 vai trò trực tiếp trên MariaDB theo nguyên tắc đặc quyền tối thiểu (Principle of Least Privilege):
+\begin{itemize}
+	\item \code{role\_quanly} (\code{ql\_hotel}): Toàn quyền DML, \code{EXECUTE} và \code{SHOW VIEW} trên \code{hotel\_db.*}.
+	\item \code{role\_letan} (\code{letan\_hotel}): Chỉ \code{SELECT} trên danh mục giá/chính sách; chỉ \code{UPDATE(TrangThai, GhiChu)} trên \code{PHONG}; \code{INSERT/UPDATE} trên \code{DAT\_PHONG}, \code{KHACH\_HANG}; \code{INSERT} trên \code{THANH\_TOAN}; \code{EXECUTE} 10 thủ tục quầy lễ tân.
+	\item \code{role\_ketoan} (\code{ketoan\_hotel}): Chỉ \code{SELECT} trên \code{HOA\_DON}, \code{THANH\_TOAN}, \code{SU\_DUNG\_DICH\_VU}, 6 View báo cáo và \code{EXECUTE} 3 thủ tục báo cáo doanh thu/KPI.
+	\item \code{role\_buongphong} (\code{buongphong\_hotel}): Chỉ \code{SELECT} trên \code{PHONG}, \code{v\_buong\_phong\_chi\_tiet}; \code{SELECT/UPDATE} trên \code{CONG\_VIEC\_BUONG\_PHONG} và \code{EXECUTE} duy nhất \code{sp\_hoan\_thanh\_don\_phong}.
+\end{itemize}
+Tất cả 4 tài khoản đều được kích hoạt mặc định bằng lệnh \code{SET DEFAULT ROLE <role>;} khi cài đặt để quyền tự động có hiệu lực ngay khi đăng nhập MariaDB.
+
+%----------------------------------------------------------------------------------------
+\section{Các cơ chế Bảo mật ứng dụng Web}
+\label{sec:c4-security}
+
+\begin{enumerate}
+	\item \textbf{Mã hóa mật khẩu \code{bcrypt} tự nâng cấp:} Mật khẩu mới được băm bằng \code{password\_hash(\$pw, PASSWORD\_BCRYPT)}. Nếu gặp tài khoản cũ dùng SHA-256 (64 ký tự hex), ngay lần đăng nhập đúng đầu tiên hệ thống tự động băm lại sang \code{bcrypt} và cập nhật vào \code{NHAN\_VIEN.MatKhau}.
+	\item \textbf{Chống tấn công dò mật khẩu (Brute-force Lockout):} Mỗi lần nhập sai mật khẩu, \code{SoLanDangNhapSai} tăng lên 1. Đạt ngưỡng 5 lần liên tiếp, hệ thống đặt \code{KhoaDen = NOW() + 15 phút} và từ chối đăng nhập cho đến khi hết thời hạn khóa.
+	\item \textbf{Chống CSRF trên toàn bộ thao tác thay đổi dữ liệu:} Sinh mã ngẫu nhiên 256-bit (\code{random\_bytes(32)}) gắn vào thẻ ẩn của mọi biểu mẫu \code{POST}, xác thực bằng hàm so sánh hằng thời gian \code{hash\_equals()}; mọi yêu cầu thiếu hoặc sai token đều bị trả về \textbf{HTTP 403}.
+	\item \textbf{Bảo vệ dữ liệu cá nhân (PII Masking \& Audit):} Số CCCD của khách hàng trên màn hình danh sách và chi tiết luôn được che dạng \code{********1234}. Nhân viên có thẩm quyền muốn xem đầy đủ phải bấm nút ``Hiện CCCD'' (có CSRF), và hệ thống lập tức ghi một bản ghi \code{HanhDong = 'VIEW\_CCCD'} vào bảng \code{NHAT\_KY\_HE\_THONG} để phục vụ thanh tra bảo mật.
+\end{enumerate}
+
+%----------------------------------------------------------------------------------------
+\section{Cổng đặt phòng trực tuyến 15 phút và Hệ thống Báo cáo KPI}
+\label{sec:c4-online-kpi}
+
+\subsection{Luồng đặt phòng trực tuyến (\code{web/online/})}
+
+Cổng đặt phòng trực tuyến dành cho khách hàng không cần đăng nhập gồm 3 trang: \code{online/index.php} (tìm phòng trống theo cơ sở, ngày nhận/trả, số người và xem báo giá động từng đêm), \code{online/book.php} (nhập thông tin khách và giữ phòng) và \code{online/lookup.php} (tra cứu phiếu bằng \code{MaPhieu} + \code{MaXacMinh} và xác nhận cọc). Luồng xử lý khép kín giữa tầng Web và Event Scheduler được minh họa ở Hình~\ref{fig:c4-online-flow}.
+
+\begin{figure}[H]
+	\centering
+	\resizebox{\textwidth}{!}{%
+	\begin{tikzpicture}
+		\node[fc start, minimum width=3.4cm] (n1) at (-8.2, 0) {1. Tìm phòng\\\code{sp\_tim\_phong\_trong}};
+		\node[fc proc, minimum width=4.0cm] (n2) at (-2.4, 0) {2. Giữ phòng 15'\\\code{sp\_giu\_phong\_truc\_tuyen}\\(\code{TrangThai = ChoCoc})};
+		\node[fc dec, minimum width=2.8cm] (n3) at (3.2, 0) {Khách cọc trong\\15 phút?};
+		\node[fc end, minimum width=3.4cm] (n4) at (8.8, 2.0) {Xác nhận \code{DaDat}\\Ghi \code{THANH\_TOAN}\\(\code{DatCoc})};
+		\node[state err, minimum width=3.4cm] (n5) at (8.8, -2.0) {Event 1 phút:\\Chuyển \code{DaHuy}\\Xóa \code{PHONG\_DEM}};
+
+		\draw[arr] (n1) -- (n2);
+		\draw[arr] (n2) -- (n3);
+		\draw[arrgreen] (n3.north) |- node[lbl, above, pos=0.72]{Có (online/lookup)} (n4.west);
+		\draw[arrred] (n3.south) |- node[lbl, below, pos=0.72]{Hết hạn (\code{ev\_nha\_phong})} (n5.west);
+	\end{tikzpicture}%
+	}
+	\caption{Luồng nghiệp vụ Cổng đặt phòng trực tuyến với cơ chế giữ phòng 15 phút.}
+	\label{fig:c4-online-flow}
+\end{figure}
+
+\subsection{Hệ thống chỉ số KPI chuẩn ngành khách sạn}
+
+Trang báo cáo \code{web/reports.php} gọi trực tiếp \code{sp\_bao\_cao\_kpi\_chuoi} và \code{sp\_doanh\_thu\_theo\_thang}, vẽ biểu đồ trực quan bằng Chart.js và cho phép xuất tệp CSV. Ba chỉ số KPI cốt lõi được tính nhất quán tại tầng CSDL như sau:
+\begin{align}
+	\text{Occupancy Rate (\%)} &= \frac{\text{Số đêm phòng bán được}}{\text{Tổng số phòng} \times \text{Số ngày trong kỳ}} \times 100\% \\[4pt]
+	\text{ADR (VNĐ)} &= \frac{\text{Tổng doanh thu tiền phòng}}{\text{Số đêm phòng bán được}} \\[4pt]
+	\text{RevPAR (VNĐ)} &= \frac{\text{Tổng doanh thu tiền phòng}}{\text{Tổng số phòng} \times \text{Số ngày trong kỳ}} = \text{ADR} \times \frac{\text{Occupancy Rate}}{100\%}
+\end{align}
+Nhờ tính toán trực tiếp từ bảng \code{PHONG\_DEM}, các chỉ số KPI phản ánh chính xác doanh thu ghi nhận theo từng đêm lưu trú thực tế (accrual basis), tránh sai lệch khi một phiếu đặt vắt qua ranh giới hai tháng khác nhau.
+
