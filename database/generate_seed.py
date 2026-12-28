@@ -18,8 +18,8 @@ from pathlib import Path
 
 random.seed(2026)
 TODAY = date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else date.today()
-START = date(TODAY.year, 1, 1) if TODAY.month > 3 else date(TODAY.year - 1, 1, 1)
-FUTURE_END = TODAY + timedelta(days=30)
+START = TODAY - timedelta(days=90)
+FUTURE_END = TODAY + timedelta(days=14)
 OUT = Path(__file__).with_name("05_seed.sql")
 
 KHACH_SAN = [
@@ -236,36 +236,45 @@ def main():
     w(f"INSERT INTO KHUYEN_MAI (MaKM, TenKM, LoaiGiam, GiaTriGiam, GiamToiDa, DonToiThieu, TuNgay, DenNgay, MaKS, SoLuotToiDa) "
       f"VALUES ('VIP15', 'Ưu đãi hội viên VIP 15%', 'PhanTram', 15, 1000000, 2000000, '{y}-01-01', '{y+1}-12-31', NULL, 100);")
 
-    # 7. KHACH_HANG
+    # 7. KHACH_HANG (30 khách = 10 khách / cơ sở: 8 VN + 2 nước ngoài mỗi cơ sở)
     w("\n-- KHACH_HANG")
     khach = []
     used_cccd = set()
-    for i in range(60):
-        gt = random.choice(["Nam", "Nu"])
-        if gt == "Nam":
-            ten = f"{random.choice(HO)} {random.choice(DEM_NAM)} {random.choice(TEN_NAM)}"
-        else:
-            ten = f"{random.choice(HO)} {random.choice(DEM_NU)} {random.choice(TEN_NU)}"
-        while True:
-            cccd = "0" + "".join(random.choice("0123456789") for _ in range(11))
-            if cccd not in used_cccd:
-                used_cccd.add(cccd)
-                break
-        ns = date(random.randint(1965, 2003), random.randint(1, 12), random.randint(1, 28))
-        sdt = random.choice(["09", "03", "07", "08"]) + "".join(random.choice("0123456789") for _ in range(8))
-        email = strip_accents(ten).lower().replace(" ", ".") + f"{i}@gmail.com"
-        khach.append((ten, gt, ns.isoformat(), cccd, sdt, email, random.choice(TINH), "Việt Nam"))
-    for ten, gt, qt in KHACH_NN:
-        pp = random.choice("BCEKMN") + "".join(random.choice("0123456789") for _ in range(8))
-        email = strip_accents(ten).lower().replace(" ", ".") + "@mail.com"
-        khach.append((ten, gt, date(random.randint(1970, 1998), random.randint(1, 12), random.randint(1, 28)).isoformat(),
-                      pp, "+84 9" + "".join(random.choice("0123456789") for _ in range(8)), email, None, qt))
+    nn_idx = 0
+    KHACH_BY_KS = {}
+    VIP_BY_KS = {}
+    for ks in KHACH_SAN:
+        maks = ks[0]
+        start_id = len(khach) + 1
+        for i in range(8):
+            gt = random.choice(["Nam", "Nu"])
+            if gt == "Nam":
+                ten = f"{random.choice(HO)} {random.choice(DEM_NAM)} {random.choice(TEN_NAM)}"
+            else:
+                ten = f"{random.choice(HO)} {random.choice(DEM_NU)} {random.choice(TEN_NU)}"
+            while True:
+                cccd = "0" + "".join(random.choice("0123456789") for _ in range(11))
+                if cccd not in used_cccd:
+                    used_cccd.add(cccd)
+                    break
+            ns = date(random.randint(1965, 2003), random.randint(1, 12), random.randint(1, 28))
+            sdt = random.choice(["09", "03", "07", "08"]) + "".join(random.choice("0123456789") for _ in range(8))
+            email = strip_accents(ten).lower().replace(" ", ".") + f".ks{maks}.{i}@gmail.com"
+            khach.append((ten, gt, ns.isoformat(), cccd, sdt, email, ks[4], "Việt Nam"))
+        for _ in range(2):
+            ten, gt, qt = KHACH_NN[nn_idx % len(KHACH_NN)]
+            nn_idx += 1
+            pp = random.choice("BCEKMN") + "".join(random.choice("0123456789") for _ in range(8))
+            email = strip_accents(ten).lower().replace(" ", ".") + f".ks{maks}@mail.com"
+            khach.append((ten, gt, date(random.randint(1970, 1998), random.randint(1, 12), random.randint(1, 28)).isoformat(),
+                          pp, "+84 9" + "".join(random.choice("0123456789") for _ in range(8)), email, None, qt))
+        ids = list(range(start_id, len(khach) + 1))
+        KHACH_BY_KS[maks] = ids
+        VIP_BY_KS[maks] = random.sample(ids, 2)
     for k in khach:
         ngay_tao = START - timedelta(days=random.randint(1, 60))
         w("INSERT INTO KHACH_HANG (HoTen, GioiTinh, NgaySinh, CCCD, SDT, Email, DiaChi, QuocTich, NgayTao) "
           f"VALUES ({', '.join(q(x) for x in k)}, {q(ngay_tao.isoformat() + ' 09:00:00')});")
-    n_khach = len(khach)
-    vip = random.sample(range(1, n_khach + 1), 10)
 
     # 8. LICH_BAO_TRI (trước khi sinh booking để tránh trùng)
     w("\n-- LICH_BAO_TRI")
@@ -303,28 +312,29 @@ def main():
             d += timedelta(days=1)
 
     bookings = []
+    # Sinh dữ liệu gọn cho demo: ~15-20 phiếu / cơ sở trong 90 ngày qua + 14 ngày tới
     d = START
     while d <= FUTURE_END:
         for ks in KHACH_SAN:
             maks = ks[0]
-            base = 3 if d.month in (6, 7, 8, 12, 1) else 2
-            if d > TODAY:
-                base = max(0, int(base * (1 - (d - TODAY).days / 35)))
-            for _ in range(random.randint(max(0, base - 1), base + 1)):
-                nights = random.choices([1, 2, 3, 4], [30, 35, 22, 13])[0]
-                e = d + timedelta(days=nights)
-                loai = random.choices(["STD", "SUP", "DLX", "FAM", "SUI"], [28, 28, 22, 14, 8])[0]
-                cands = [r for r in rooms_by_ks[maks][loai] if free(r, d, e)]
-                if not cands:
-                    continue
-                rooms = [random.choice(cands)]
-                if random.random() < 0.10:
-                    more = [p[0] for p in PHONG if p[1] == maks and p[0] not in rooms and free(p[0], d, e)]
-                    if more:
-                        rooms.append(random.choice(more))
-                for r in rooms:
-                    book(r, d, e)
-                bookings.append((maks, d, e, sorted(rooms)))
+            # Ngày gần hôm nay xác suất cao hơn để luôn có phòng DangO và DaDat sắp tới
+            prob = 0.45 if abs((d - TODAY).days) <= 5 else 0.14
+            if random.random() > prob:
+                continue
+            nights = random.choices([1, 2, 3], [40, 40, 20])[0]
+            e = d + timedelta(days=nights)
+            loai = random.choices(["STD", "SUP", "DLX", "FAM", "SUI"], [28, 28, 22, 14, 8])[0]
+            cands = [r for r in rooms_by_ks[maks][loai] if free(r, d, e)]
+            if not cands:
+                continue
+            rooms = [random.choice(cands)]
+            if random.random() < 0.10:
+                more = [p[0] for p in PHONG if p[1] == maks and p[0] not in rooms and free(p[0], d, e)]
+                if more:
+                    rooms.append(random.choice(more))
+            for r in rooms:
+                book(r, d, e)
+            bookings.append((maks, d, e, sorted(rooms)))
         d += timedelta(days=1)
 
     bookings.sort(key=lambda b: (b[1], b[0], b[3][0]))
@@ -334,9 +344,16 @@ def main():
     hd_id = 1
     ks_code = {ks[0]: ks[1] for ks in KHACH_SAN}
     nl_map = {ng: hs for ng, _, hs in NGAY_LE}
+    ks_kh_cursor = {1: 0, 2: 0, 3: 0}
 
     for madp, (maks, s, e, rooms) in enumerate(bookings, 1):
-        makh = random.choice(vip) if random.random() < 0.30 else random.randint(1, n_khach)
+        # Đảm bảo đủ cả 10 khách của mỗi cơ sở đều có ít nhất 1 phiếu đặt
+        idx_kh = ks_kh_cursor[maks]
+        if idx_kh < len(KHACH_BY_KS[maks]):
+            makh = KHACH_BY_KS[maks][idx_kh]
+            ks_kh_cursor[maks] += 1
+        else:
+            makh = random.choice(VIP_BY_KS[maks]) if random.random() < 0.30 else random.choice(KHACH_BY_KS[maks])
         manv = random.choice(STAFF_BY_KS[maks])
         nguon = random.choices(NGUON, [40, 20, 25, 15])[0]
         ngay_dat = datetime.combine(s - timedelta(days=random.randint(0, 20)), datetime.min.time()) + timedelta(hours=random.randint(8, 21), minutes=random.randint(0, 59))
