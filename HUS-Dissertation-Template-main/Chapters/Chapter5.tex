@@ -17,7 +17,7 @@ Hệ thống cung cấp cấu hình \code{docker-compose.yml}, \code{docker/Dock
 \begin{itemize}
 	\item \textbf{Container \code{nginx} (Nginx 1.25 Alpine):} Lắng nghe cổng \code{8080}, phục vụ tài nguyên tĩnh và chuyển tiếp các yêu cầu \code{.php} sang \code{php-fpm:9000} qua FastCGI.
 	\item \textbf{Container \code{php} (PHP 8.2 FPM):} Cài đặt mở rộng \code{pdo\_mysql}, \code{mysqli}, gắn mã nguồn \code{web/} và kết nối tới \code{mariadb:3306}.
-	\item \textbf{Container \code{mariadb} (MariaDB 10.11):} Khởi động với cờ \code{--event-scheduler=ON}, \code{--character-set-server=utf8mb4}, \code{--collation-server=utf8mb4\_unicode\_ci}, tự động nạp lần lượt 6 tệp SQL khởi tạo (\code{01\_schema.sql} $\rightarrow$ \code{06\_security.sql}) và gắn volume bền vững \code{mariadb\_data}.
+	\item \textbf{Container \code{mariadb} (MariaDB 10.11):} Khởi động với các cờ cấu hình \code{--event-scheduler=ON}, \code{--character-set-server=\allowbreak utf8mb4}, \code{--collation-server=\allowbreak utf8mb4\_unicode\_ci}, tự động nạp lần lượt 6 tệp SQL khởi tạo (\code{01\_schema.sql} $\rightarrow$ \code{06\_security.sql}) và gắn volume bền vững \code{mariadb\_data}.
 \end{itemize}
 
 \subsection{Quy trình Sao lưu và Kiểm thử khôi phục tự động}
@@ -80,7 +80,7 @@ Kiến trúc triển khai Docker Compose kết hợp luồng Sao lưu -- Kiểm 
 \section{Bộ dữ liệu mẫu đồng nhất (\code{generate\_seed.py} \& \code{05\_seed.sql})}
 \label{sec:c5-seed}
 
-Tập tin \code{database/05\_seed.sql} (được sinh nhất quán bằng \code{database/generate\_seed.py} với hạt giống ngẫu nhiên cố định) khởi tạo dữ liệu thực tế cho toàn chuỗi gồm 3 khách sạn, bảo đảm toàn bộ khóa ngoại, bảng \code{PHONG\_DEM}, hóa đơn và sổ cái \code{THANH\_TOAN} khớp tuyệt đối với nhau (Bảng~\ref{tab:c5-seed}).
+Tập tin \code{database/05\_seed.sql} (được sinh nhất quán bằng \code{database/\allowbreak generate\_seed.py} với hạt giống ngẫu nhiên cố định) khởi tạo dữ liệu thực tế cho toàn chuỗi gồm 3 khách sạn, bảo đảm toàn bộ khóa ngoại, bảng \code{PHONG\_DEM}, hóa đơn và sổ cái \code{THANH\_TOAN} khớp tuyệt đối với nhau (Bảng~\ref{tab:c5-seed}).
 
 \begin{table}[H]
 	\centering

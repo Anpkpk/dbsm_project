@@ -109,25 +109,7 @@ Bảng~\ref{tab:c4-rbac-matrix} tổng hợp chi tiết quyền truy cập của
 
 \subsection{Cơ chế phòng chống IDOR (Insecure Direct Object Reference)}
 
-Một lỗ hổng rất phổ biến trong các ứng dụng đa cơ sở là nhân viên tại Khách sạn A thay đổi tham số URL (ví dụ \code{booking\_detail.php?id=42} hoặc \code{invoice\_detail.php?id=19}) để truy cập trái phép phiếu đặt hoặc hóa đơn thuộc Khách sạn B~\cite{owasp2021top10}. Để triệt tiêu lỗ hổng này, mọi trang chi tiết và thao tác ghi trong \textbf{HotelDB Chain} đều gọi hàm \code{require\_record\_hotel\_access(\$recordMaKS)} ngay sau khi truy vấn bản ghi (Danh sách mã~\ref{lst:php-idor}).
-
-\begin{lstlisting}[style=codePHP, caption={Hàm kiểm tra quyền sở hữu cơ sở chống IDOR trong \code{web/includes/auth.php}.}, label={lst:php-idor}]
-function require_record_hotel_access(int $recordHotelId): void {
-    $user = current_user();
-    if (!$user) {
-        redirect('login.php');
-    }
-    if (!empty($user['LaQuanTriChuoi'])) {
-        return; // Chain Admin has cross-hotel visibility
-    }
-    $allowed = array_map('intval', array_column($_SESSION['hotels'] ?? [], 'MaKS'));
-    if (!in_array($recordHotelId, $allowed, true)) {
-        http_response_code(403);
-        echo '<h3>403 Forbidden</h3><p>Ban khong co quyen truy cap du lieu cua khach san khac.</p>';
-        exit;
-    }
-}
-\end{lstlisting}
+Một lỗ hổng rất phổ biến trong các ứng dụng đa cơ sở là nhân viên tại Khách sạn A thay đổi tham số URL (ví dụ \code{booking\_detail.php?id=42} hoặc \code{invoice\_detail.php?id=19}) để truy cập trái phép phiếu đặt hoặc hóa đơn thuộc Khách sạn B~\cite{owasp2021top10}. Để triệt tiêu lỗ hổng này, mọi trang chi tiết và thao tác ghi trong \textbf{HotelDB Chain} đều gọi hàm \code{require\_record\_hotel\_access(\$recordMaKS)} ngay sau khi truy vấn bản ghi; mã nguồn cài đặt chi tiết được trình bày tại Danh sách mã~\ref{lst:php-idor} (Phụ lục~\ref{AppendixB}).
 
 \subsection{Phân quyền 4 Database Roles trong MariaDB (\code{06\_security.sql})}
 

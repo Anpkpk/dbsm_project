@@ -302,7 +302,9 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 
 \subsection{Nhóm 1: Danh mục Chuỗi, Phòng, Khách hàng, Nhân sự và Dịch vụ}
 
-\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{3.6cm} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{2.85cm} >{\scriptsize\raggedright\arraybackslash}p{2.4cm} >{\scriptsize\raggedright\arraybackslash}p{6.3cm} @{}}
 	\caption{Đặc tả các bảng thuộc Nhóm 1 (bảng 1 đến bảng 9).}
 	\label{tab:c2-group1}\\
 	\toprule
@@ -353,7 +355,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 	\midrule
 	PhongID & INT & PK, AI & Khóa thay thế toàn cục tránh trùng số phòng giữa các cơ sở \\
 	MaKS & INT & NOT NULL, FK & Cơ sở sở hữu phòng (tham chiếu kép tới \code{KHACH\_SAN\_LOAI\_PHONG}) \\
-	SoPhong & VARCHAR(10) & UK(MaKS,SoPhong) & Số phòng hiển thị (ví dụ \code{101}, \code{202}) \\
+	SoPhong & VARCHAR(10) & UK(MaKS, SoPhong) & Số phòng hiển thị (ví dụ \code{101}, \code{202}) \\
 	Tang & TINYINT & CHECK (1..50) & Số tầng của phòng \\
 	MaLoai & VARCHAR(10) & NOT NULL, FK & Hạng phòng của phòng vật lý \\
 	TrangThai & ENUM & DEFAULT Trong & \code{Trong}, \code{DangO}, \code{DonDep}, \code{BaoTri} \\
@@ -413,7 +415,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 
 \subsection{Nhóm 2: Định giá Động, Chính sách và Khuyến mãi}
 
-\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+\begin{longtable}{@{} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{3.6cm} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{2.85cm} >{\scriptsize\raggedright\arraybackslash}p{2.4cm} >{\scriptsize\raggedright\arraybackslash}p{6.3cm} @{}}
 	\caption{Đặc tả các bảng thuộc Nhóm 2 (bảng 10 đến bảng 14).}
 	\label{tab:c2-group2}\\
 	\toprule
@@ -485,7 +487,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 
 \subsection{Nhóm 3: Đặt phòng, Tồn kho đêm, Lưu trú, Dịch vụ và Tài chính}
 
-\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+\begin{longtable}{@{} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{3.6cm} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{2.85cm} >{\scriptsize\raggedright\arraybackslash}p{2.4cm} >{\scriptsize\raggedright\arraybackslash}p{6.3cm} @{}}
 	\caption{Đặc tả các bảng thuộc Nhóm 3 (bảng 15 đến bảng 22).}
 	\label{tab:c2-group3}\\
 	\toprule
@@ -568,7 +570,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 	MaNV, NgayLap & INT, DATETIME & DEFAULT NOW & Nhân viên lập hóa đơn và thời điểm phát hành \\
 	SoDem & INT & CHECK ($\ge 1$) & Tổng số đêm tính tiền \\
 	TienPhong, TienDichVu & DECIMAL(14,0) & DEFAULT 0 & Tổng tiền phòng và tổng tiền dịch vụ \\
-	PhuThuNhanSom/TraMuon & DECIMAL(14,0) & DEFAULT 0 & Phụ thu phát sinh theo chính sách cơ sở \\
+	PhuThuNhanSom/\allowbreak TraMuon & DECIMAL(14,0) & DEFAULT 0 & Phụ thu phát sinh theo chính sách cơ sở \\
 	GiamGia & DECIMAL(14,0) & CHECK ($\le$ tổng) & Tổng giảm giá (khuyến mãi + giảm lễ tân) \\
 	PhiDichVu, ThueVAT & DECIMAL(14,0) & DEFAULT 0 & Tiền phí dịch vụ và tiền thuế VAT \\
 	TongTien & DECIMAL(14,0) & STORED GEN & \code{TienPhong + TienDichVu + PhuThu - GiamGia + PhiDV + VAT} \\
@@ -589,7 +591,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 
 \subsection{Nhóm 4: Vận hành Buồng phòng, Bảo trì và Kiểm toán}
 
-\begin{longtable}{>{\ttfamily\scriptsize}l >{\ttfamily\scriptsize}l >{\scriptsize}l >{\scriptsize}p{5.8cm}}
+\begin{longtable}{@{} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{3.6cm} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{2.85cm} >{\scriptsize\raggedright\arraybackslash}p{2.4cm} >{\scriptsize\raggedright\arraybackslash}p{6.3cm} @{}}
 	\caption{Đặc tả các bảng thuộc Nhóm 4 (bảng 23 đến bảng 26).}
 	\label{tab:c2-group4}\\
 	\toprule
@@ -612,7 +614,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 	LoaiViec & ENUM & DEFAULT DonTraPhong & \code{DonTraPhong}, \code{DonHangNgay}, \code{SauBaoTri}, \code{YeuCauKhach} \\
 	TrangThai & ENUM & DEFAULT ChoDon & \code{ChoDon} $\rightarrow$ \code{DangDon} $\rightarrow$ \code{HoanThanh} \\
 	MaNVGiao, MaNVThucHien & INT & FK (NULL) & Nhân viên giao việc và nhân viên buồng phòng thực hiện \\
-	ThoiGianTao/BatDau/HT & DATETIME & NULL & Theo dõi SLA thời gian dọn phòng thực tế \\
+	ThoiGianTao/\allowbreak BatDau/HT & DATETIME & NULL & Theo dõi SLA thời gian dọn phòng thực tế \\
 	\midrule
 
 	\multicolumn{4}{l}{\textbf{Bảng 24. \code{LICH\_BAO\_TRI}} -- Lịch bảo trì kỹ thuật phòng theo khoảng ngày} \\
@@ -642,6 +644,7 @@ Dưới đây là đặc tả chi tiết cấu trúc cột, kiểu dữ liệu, 
 	GiaCu, GiaMoi & DECIMAL(12,0) & NOT NULL & Mức giá trước và sau khi thay đổi \\
 	NguoiSua, ThoiGian & VARCHAR/DT & DEFAULT NOW & Người thực hiện và thời điểm sửa giá \\
 \end{longtable}
+\endgroup
 
 %----------------------------------------------------------------------------------------
 \section{Chứng minh chuẩn hóa lược đồ (1NF, 2NF, 3NF)}
@@ -660,7 +663,7 @@ Toàn bộ 26 bảng trong lược đồ \textbf{HotelDB Chain} được thiết
 		\item Các bảng có khóa chính đơn (18/26 bảng) mặc nhiên không tồn tại phụ thuộc hàm bộ phận.
 		\item Đối với 8 bảng có khóa chính ghép, mọi thuộc tính không khóa đều phụ thuộc hàm đầy đủ vào toàn bộ khóa chính:
 		\begin{itemize}
-			\item \code{KHACH\_SAN\_LOAI\_PHONG(MaKS, MaLoai $\rightarrow$ GiaCoBan, TrangThai)}: giá cơ bản phụ thuộc vào cả cơ sở lẫn hạng phòng.
+			\item \code{KHACH\_SAN\_LOAI\_PHONG} (\code{MaKS}, \code{MaLoai} $\rightarrow$ \code{GiaCoBan}, \code{TrangThai}): giá cơ bản phụ thuộc vào cả cơ sở lẫn hạng phòng.
 			\item \code{NHAN\_VIEN\_KHACH\_SAN(MaNV, MaKS $\rightarrow$ VaiTro)}: cùng một nhân viên có thể giữ vai trò khác nhau tại các cơ sở khác nhau.
 			\item \code{PHONG\_DEM(PhongID, Ngay $\rightarrow$ MaDP, DonGia)}: phiếu đặt và giá chốt phụ thuộc vào đúng cặp phòng vật lý và ngày lưu trú.
 			\item \code{GIA\_CUOI\_TUAN(MaKS, MaLoai, ThuTrongTuan $\rightarrow$ HeSo)}: hệ số cuối tuần phụ thuộc đầy đủ vào cả 3 thành phần khóa.

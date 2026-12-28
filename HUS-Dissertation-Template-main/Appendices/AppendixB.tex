@@ -1,83 +1,206 @@
 %----------------------------------------------------------------------------------------
-%	PHỤ LỤC B: HƯỚNG DẪN CÀI ĐẶT, CHẠY THỰC NGHIỆM VÀ CẤU TRÚC MÃ NGUỒN
+%	PHỤ LỤC B: DANH MỤC 19 STORED PROCEDURES VÀ MÃ NGUỒN CÀI ĐẶT TIÊU BIỂU
 %----------------------------------------------------------------------------------------
 
-\chapter{Hướng dẫn Cài đặt, Chạy thực nghiệm và Cấu trúc Mã nguồn}
+\chapter{Danh mục 19 Stored Procedures và Mã nguồn Cài đặt Tiêu biểu}
 \label{AppendixB}
 
-\section{Cấu trúc thư mục dự án \code{dbsm\_project}}
+Phụ lục này tổng hợp đầy đủ bảng đặc tả \textbf{19 Stored Procedures} theo 4 nhóm nghiệp vụ và trích dẫn các đoạn mã nguồn SQL/PHP tiêu biểu đã được phân tích trong Chương~\ref{Chapter3} và Chương~\ref{Chapter4}.
 
-Mã nguồn hệ thống được tổ chức khoa học theo từng tầng chức năng như sau:
+%----------------------------------------------------------------------------------------
+\section{Hệ thống 19 Stored Procedures}
+\label{sec:appb-procedures}
 
-\begin{lstlisting}[style=plaintext, caption={Cây thư mục chính của dự án HotelDB Chain.}, label={lst:appb-tree}]
-dbsm_project/
-|-- database/
-|   |-- 00_setup_user.sql             # Khoi tao DB hotel_db & user hotel_app
-|   |-- 01_schema.sql                 # 26 bang InnoDB + 16 chi muc composite
-|   |-- 02_functions_procedures.sql   # 12 Stored Functions + 19 Stored Procedures
-|   |-- 03_triggers.sql               # 14 Triggers nghiep vu & kiem toan
-|   |-- 04_views_events.sql           # 10 Views + 2 Scheduled Events
-|   |-- 05_seed.sql                   # Du lieu mau 3 KS, 54 phong, 30 KH, 51 DP
-|   |-- 06_security.sql               # 4 MariaDB Roles + 4 tai khoan minh hoa
-|   |-- 07_admin_checks.sql           # Kiem tra EXPLAIN, Event Scheduler, audit
-|   |-- generate_seed.py              # Script Python sinh du lieu mau nhat quan
-|   `-- migrate_001_multi_hotel.sql   # Kich ban chuyen doi & doi chieu du lieu
-|-- web/
-|   |-- includes/                     # config.php, db.php, auth.php, helpers.php
-|   |-- online/                       # Cong dat phong truc tuyen (index, book, lookup)
-|   |-- index.php, rooms.php, room_calendar.php, bookings.php, ... (25+ trang)
-|   `-- assets/style.css
-|-- docker/                           # Dockerfile.php, nginx.conf
-|-- scripts/                          # demo_up.sh, watch_sql_log.sh
-|-- tests/run_tests.py                # 10 kich ban kiem thu tu dong da luong
-|-- docker-compose.yml                # Dong goi Nginx + PHP-FPM + MariaDB
-|-- install.sh, backup.sh, restore_test.sh
-`-- .env.example
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{} >{\ttfamily\scriptsize\raggedright\arraybackslash}p{4.8cm} >{\scriptsize\raggedright\arraybackslash}p{10.6cm} @{}}
+	\caption{Tổng hợp 19 Stored Procedures theo 4 nhóm nghiệp vụ.}
+	\label{tab:c3-procedures}\\
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Tên thủ tục} & \textbf{Mục đích và cơ chế xử lý trọng tâm} \\
+	\midrule
+	\endfirsthead
+	\toprule
+	\rowcolor{tblhead}
+	\textbf{Tên thủ tục} & \textbf{Mục đích và cơ chế xử lý trọng tâm} \\
+	\midrule
+	\endhead
+	\bottomrule
+	\endfoot
+	\multicolumn{2}{@{}l@{}}{\textbf{Nhóm A: Tìm kiếm \& Đặt phòng chống trùng (4 thủ tục)}} \\
+	\midrule
+	sp\_tim\_phong\_trong & Tìm phòng trống theo \code{(MaKS, TuNgay, DenNgay, MaLoai, GiaMax, SucChuaMin)}, tự tính báo giá động từng đêm qua \code{fn\_gia\_dem}. \\
+	sp\_tao\_dat\_phong & Đặt một hoặc nhiều phòng trong giao dịch nguyên tử; sắp xếp \code{PhongID} tăng dần, khóa \code{FOR UPDATE}, chèn \code{PHONG\_DEM}, tự thử lại 3 lần nếu gặp deadlock (lỗi 1213). \\
+	sp\_giu\_phong\_truc\_tuyen & Tạo phiếu đặt online trạng thái \code{ChoCoc}, đặt \code{GiuPhongDen = NOW() + GiuPhongOnlinePhut} (15 phút) và sinh \code{MaXacMinh}. \\
+	sp\_xac\_nhan\_dat\_phong\_online & Xác nhận đặt cọc cho phiếu \code{ChoCoc} còn hạn: ghi bút toán \code{DatCoc} vào \code{THANH\_TOAN} và chuyển trạng thái sang \code{DaDat}. \\
+	\midrule
+	\multicolumn{2}{@{}l@{}}{\textbf{Nhóm B: Biến động đặt phòng \& Lưu trú (5 thủ tục)}} \\
+	\midrule
+	sp\_doi\_ngay & Gia hạn hoặc rút ngắn ngày trả/nhận; chèn thêm hoặc xóa bớt các đêm tương ứng trong \code{PHONG\_DEM} và cập nhật lại \code{DonGia} trung bình. \\
+	sp\_doi\_phong & Chuyển phòng vật lý trong kỳ lưu trú (kiểm tra phòng mới trống, hỗ trợ tùy chọn \code{GiuGiaCu}), chuyển các đêm còn lại trong \code{PHONG\_DEM} và ghi \code{LICH\_SU\_DOI\_PHONG}. \\
+	sp\_check\_in & Chuyển \code{DAT\_PHONG} sang \code{DaNhan}, ghi \code{ThoiGianCheckIn = NOW()}, cập nhật tất cả phòng thuộc phiếu sang \code{DangO}. \\
+	sp\_them\_dich\_vu & Kiểm tra phiếu ở trạng thái \code{DaNhan}, lấy đơn giá dịch vụ của cơ sở (\code{KHACH\_SAN\_DICH\_VU}) và chèn vào \code{SU\_DUNG\_DICH\_VU}. \\
+	sp\_hoan\_thanh\_don\_phong & Cập nhật \code{CONG\_VIEC\_BUONG\_PHONG} sang \code{HoanThanh}, ghi \code{ThoiGianHoanThanh} và chuyển trạng thái phòng từ \code{DonDep} về \code{Trong}. \\
+	\midrule
+	\multicolumn{2}{@{}l@{}}{\textbf{Nhóm C: Tài chính, Hóa đơn \& Hủy phòng (6 thủ tục)}} \\
+	\midrule
+	sp\_ghi\_nhan\_thanh\_toan & Ghi bút toán \code{DatCoc}, \code{ThanhToan} hoặc \code{HoanTien} vào sổ cái bất biến \code{THANH\_TOAN}. \\
+	sp\_check\_out & Tính tự động phụ thu nhận sớm/trả muộn theo \code{CHINH\_SACH}, kiểm tra trần giảm giá lễ tân, tính phí dịch vụ \& VAT, lập \code{HOA\_DON}, chuyển phòng sang \code{DonDep} và tạo phiếu dọn phòng. \\
+	sp\_huy\_dat\_phong & Áp dụng chính sách \code{HanHuyMienPhiGio} và \code{PhanTramPhiHuyMuon}: tự động ghi bút toán \code{HoanTien} phần được hoàn, xóa các đêm trong \code{PHONG\_DEM} và chuyển sang \code{DaHuy}. \\
+	sp\_nha\_phong\_het\_han & Quét các phiếu \code{ChoCoc} đã quá \code{GiuPhongDen}, giải phóng \code{PHONG\_DEM} và chuyển trạng thái sang \code{DaHuy}. \\
+	sp\_tach\_hoa\_don & Tách một hóa đơn \code{HoatDong} thành 2 hóa đơn con (nhóm phòng và nhóm dịch vụ/tỷ lệ), đánh dấu hóa đơn gốc là \code{DaTach} và liên kết \code{MaHDGoc}. \\
+	sp\_gop\_hoa\_don & Gộp nhiều hóa đơn của cùng một cơ sở thành 1 hóa đơn hợp nhất cho khách đoàn, đánh dấu các hóa đơn nguồn là \code{DaGop}. \\
+	\midrule
+	\multicolumn{2}{@{}l@{}}{\textbf{Nhóm D: Báo cáo KPI \& Quản trị giá hàng loạt (4 thủ tục)}} \\
+	\midrule
+	sp\_doanh\_thu\_theo\_thang & Thống kê doanh thu 12 tháng của một cơ sở hoặc toàn chuỗi (\code{MaKS = NULL}) theo năm. \\
+	sp\_cong\_suat\_phong & Tính số đêm bán được, tổng đêm khả dụng và tỷ lệ công suất phòng theo khoảng ngày. \\
+	sp\_bao\_cao\_kpi\_chuoi & Dùng \textbf{CTE đệ quy} sinh chuỗi ngày liên tục để tính đồng thời Occupancy, ADR, RevPAR và tổng doanh thu cho từng cơ sở trong chuỗi. \\
+	sp\_dieu\_chinh\_gia & Dùng \textbf{CURSOR} duyệt toàn bộ hạng phòng của một cơ sở (hoặc toàn chuỗi) để tăng/giảm \code{GiaCoBan} theo tỷ lệ phần trăm, tự kích hoạt trigger ghi \code{LICH\_SU\_GIA}. \\
+\end{longtable}
+\endgroup
+
+%----------------------------------------------------------------------------------------
+\section{Mã nguồn Cài đặt Tiêu biểu (SQL và PHP)}
+\label{sec:appb-listings}
+
+\subsection{Stored Function \code{fn\_gia\_dem} tính giá động theo đêm}
+
+\begin{lstlisting}[style=codeSQL, caption={Cài đặt Stored Function \code{fn\_gia\_dem} tính giá động theo đêm.}, label={lst:fn-gia-dem}]
+CREATE FUNCTION fn_gia_dem(p_MaKS INT, p_MaLoai VARCHAR(10), p_Ngay DATE)
+RETURNS DECIMAL(12,0)
+READS SQL DATA
+BEGIN
+    DECLARE v_gia  DECIMAL(12,0) DEFAULT NULL;
+    DECLARE v_heso DECIMAL(4,2)  DEFAULT NULL;
+
+    -- Step 1: Check seasonal pricing with highest priority
+    SELECT Gia INTO v_gia
+    FROM GIA_THEO_MUA
+    WHERE MaKS = p_MaKS AND MaLoai = p_MaLoai
+      AND p_Ngay BETWEEN TuNgay AND DenNgay
+    ORDER BY DoUuTien DESC, MaGiaMua DESC
+    LIMIT 1;
+
+    -- Fallback to hotel base price or chain reference price
+    IF v_gia IS NULL THEN
+        SELECT GiaCoBan INTO v_gia
+        FROM KHACH_SAN_LOAI_PHONG
+        WHERE MaKS = p_MaKS AND MaLoai = p_MaLoai
+        LIMIT 1;
+    END IF;
+    IF v_gia IS NULL THEN
+        SELECT GiaNgay INTO v_gia FROM LOAI_PHONG WHERE MaLoai = p_MaLoai LIMIT 1;
+    END IF;
+
+    -- Step 2: Holiday multiplier overrides weekend multiplier
+    SELECT HeSo INTO v_heso FROM NGAY_LE WHERE Ngay = p_Ngay LIMIT 1;
+    IF v_heso IS NULL THEN
+        SELECT HeSo INTO v_heso
+        FROM GIA_CUOI_TUAN
+        WHERE MaKS = p_MaKS AND MaLoai = p_MaLoai
+          AND ThuTrongTuan = DAYOFWEEK(p_Ngay)
+        LIMIT 1;
+    END IF;
+
+    RETURN ROUND(COALESCE(v_gia, 0) * COALESCE(v_heso, 1.00), -3);
+END
 \end{lstlisting}
 
-\section{Hướng dẫn cài đặt và khởi chạy nhanh}
+\subsection{Xử lý giao dịch chống đặt trùng và retry deadlock trong \code{sp\_tao\_dat\_phong}}
 
-\subsection{Cách 1: Khởi chạy một lệnh bằng Docker Compose (Khuyến nghị)}
+\begin{lstlisting}[style=codeSQL, caption={Phần lõi xử lý giao dịch chống đặt trùng và retry deadlock trong \code{sp\_tao\_dat\_phong}.}, label={lst:sp-tao-dat-phong}]
+-- Retry loop up to 3 times on InnoDB deadlock (error 1213)
+retry_loop: WHILE v_retry < 3 DO
+    SET v_deadlock = 0;
+    START TRANSACTION;
 
-\begin{lstlisting}[style=console, caption={Lệnh khởi chạy toàn bộ hệ thống bằng Docker Compose.}]
-cp .env.example .env
-docker compose up -d --build
-# Tru cap giao dien quan tri: http://localhost:8080
-# Tru cap cong dat phong online: http://localhost:8080/online/
+    -- Lock rooms in ascending PhongID order to prevent circular wait
+    WHILE v_pos <= v_count DO
+        SET v_pid = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(v_sorted_ids, ',', v_pos), ',', -1) AS UNSIGNED);
+        SELECT MaKS, MaLoai, TrangThai INTO v_pks, v_maloai, v_ptt
+        FROM PHONG WHERE PhongID = v_pid FOR UPDATE;
+
+        IF v_pks <> p_MaKS THEN
+            ROLLBACK;
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Phong khong thuoc khach san da chon';
+        END IF;
+        IF fn_phong_trong(v_pid, p_NgayNhan, p_NgayTra) = 0 THEN
+            ROLLBACK;
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Phong da co nguoi dat hoac dang bao tri';
+        END IF;
+        SET v_pos = v_pos + 1;
+    END WHILE;
+
+    -- Insert DAT_PHONG, CHI_TIET_DAT_PHONG, and materialize each night in PHONG_DEM
+    -- Any concurrent race hits PRIMARY KEY (PhongID, Ngay) -> ROLLBACK safely
+    SET v_ngay = p_NgayNhan;
+    WHILE v_ngay < p_NgayTra DO
+        SET v_gia = fn_gia_dem(p_MaKS, v_maloai, v_ngay);
+        INSERT INTO PHONG_DEM (PhongID, Ngay, MaDP, DonGia)
+        VALUES (v_pid, v_ngay, p_MaDP, v_gia);
+        SET v_ngay = DATE_ADD(v_ngay, INTERVAL 1 DAY);
+    END WHILE;
+
+    IF v_deadlock = 1 THEN
+        ROLLBACK;
+        SET v_retry = v_retry + 1;
+    ELSE
+        COMMIT;
+        LEAVE retry_loop;
+    END IF;
+END WHILE;
 \end{lstlisting}
 
-\subsection{Cách 2: Cài đặt trực tiếp trên Linux (MariaDB + PHP 8)}
+\subsection{Báo cáo KPI toàn chuỗi bằng Recursive CTE trong \code{sp\_bao\_cao\_kpi\_chuoi}}
 
-\begin{lstlisting}[style=console, caption={Lệnh cài đặt trực tiếp trên máy Linux và chạy kiểm thử tự động.}]
-# 1. Khoi dong MariaDB va tao user ung dung
-sudo systemctl enable --now mariadb
-sudo mariadb < database/00_setup_user.sql
-
-# 2. Nap toan bo 6 file SQL (schema, routines, triggers, views, seed, roles)
-./install.sh
-
-# 3. Khoi dong ung dung Web va chay bo 10 kich ban kiem thu tu dong
-php -S 127.0.0.1:8080 -t web &
-python3 tests/run_tests.py
+\begin{lstlisting}[style=codeSQL, caption={Sử dụng Recursive CTE tính Occupancy, ADR, RevPAR trong \code{sp\_bao\_cao\_kpi\_chuoi}.}, label={lst:sp-kpi}]
+CREATE PROCEDURE sp_bao_cao_kpi_chuoi(IN p_TuNgay DATE, IN p_DenNgay DATE)
+BEGIN
+    WITH RECURSIVE lich_ngay AS (
+        SELECT p_TuNgay AS Ngay
+        UNION ALL
+        SELECT DATE_ADD(Ngay, INTERVAL 1 DAY)
+        FROM lich_ngay
+        WHERE Ngay < p_DenNgay
+    ),
+    so_ngay AS (SELECT COUNT(*) AS TongNgay FROM lich_ngay)
+    SELECT ks.MaKS, ks.MaCode, ks.TenKS,
+           COUNT(DISTINCT p.PhongID) AS TongPhong,
+           COUNT(DISTINCT p.PhongID) * sn.TongNgay AS TongDemKhaDung,
+           COUNT(pd.Ngay) AS SoDemBanDuoc,
+           ROUND(COALESCE(COUNT(pd.Ngay) * 100.0
+                 / NULLIF(COUNT(DISTINCT p.PhongID) * sn.TongNgay, 0), 0), 2) AS TyLeCongSuat,
+           ROUND(COALESCE(SUM(pd.DonGia) / NULLIF(COUNT(pd.Ngay), 0), 0), 0) AS ADR,
+           ROUND(COALESCE(SUM(pd.DonGia)
+                 / NULLIF(COUNT(DISTINCT p.PhongID) * sn.TongNgay, 0), 0), 0) AS RevPAR
+    FROM KHACH_SAN ks
+    CROSS JOIN so_ngay sn
+    LEFT JOIN PHONG p ON p.MaKS = ks.MaKS
+    LEFT JOIN PHONG_DEM pd ON pd.PhongID = p.PhongID
+                          AND pd.Ngay BETWEEN p_TuNgay AND p_DenNgay
+    GROUP BY ks.MaKS, ks.MaCode, ks.TenKS, sn.TongNgay
+    ORDER BY ks.MaKS;
+END
 \end{lstlisting}
 
-\section{Danh sách tài khoản đăng nhập mẫu}
+\subsection{Hàm kiểm tra quyền sở hữu cơ sở chống IDOR (\code{auth.php})}
 
-\begin{table}[H]
-	\centering
-	\caption{Tài khoản đăng nhập minh họa cho 5 vai trò trong bộ dữ liệu mẫu.}
-	\label{tab:appb-accounts}
-	\small
-	\begin{tabularx}{\textwidth}{l l l X}
-		\toprule
-		\rowcolor{tblhead}
-		\textbf{Tên đăng nhập} & \textbf{Mật khẩu} & \textbf{Vai trò} & \textbf{Phạm vi cơ sở được phân quyền} \\
-		\midrule
-		\code{admin} & \code{123456} & Quản trị chuỗi & Toàn chuỗi (\code{HN01}, \code{DN01}, \code{SG01}) \\
-		\code{ql\_hn} & \code{123456} & Quản lý cơ sở & Khách sạn Hà Nội (\code{HN01}) \\
-		\code{letan\_hn} & \code{123456} & Lễ tân & Khách sạn Hà Nội (\code{HN01}) \\
-		\code{ketoan\_hn} & \code{123456} & Kế toán & Khách sạn Hà Nội (\code{HN01}) \\
-		\code{bp\_hn} & \code{123456} & Buồng phòng & Khách sạn Hà Nội (\code{HN01}) \\
-		\bottomrule
-	\end{tabularx}
-\end{table}
+\begin{lstlisting}[style=codePHP, caption={Hàm kiểm tra quyền sở hữu cơ sở chống IDOR trong \code{web/includes/auth.php}.}, label={lst:php-idor}]
+function require_record_hotel_access(int $recordHotelId): void {
+    $user = current_user();
+    if (!$user) {
+        redirect('login.php');
+    }
+    if (!empty($user['LaQuanTriChuoi'])) {
+        return; // Chain Admin has cross-hotel visibility
+    }
+    $allowed = array_map('intval', array_column($_SESSION['hotels'] ?? [], 'MaKS'));
+    if (!in_array($recordHotelId, $allowed, true)) {
+        http_response_code(403);
+        echo '<h3>403 Forbidden</h3><p>Ban khong co quyen truy cap du lieu cua khach san khac.</p>';
+        exit;
+    }
+}
+\end{lstlisting}

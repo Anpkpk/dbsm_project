@@ -17,3 +17,7 @@ main.toc
 main-cover.aux
 sub-cover.aux
 Chapters/Chapter0.aux
+*.aux
+*.bcf
+*.fdb_latexmk
+*.fls
